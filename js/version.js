@@ -27,11 +27,33 @@
 //  Writing guide: docs/specs/whats-new.md §6.
 // ═══════════════════════════════════════════════════════════════
 
-var APP_VERSION = '2.12.0';
+var APP_VERSION = '2.12.1';
 
 // Newest first. `date` is ISO YYYY-MM-DD. `notes` is a short list
 // of human-readable highlights shown in the Settings history.
 var APP_CHANGELOG = [
+  {
+    version: '2.12.1',
+    date: '2027-01-01',
+    title: 'Net worth worked out properly',
+    headline: 'See a net worth history you can trust',
+    highlight: true,
+    benefits: [
+      'A mortgage now starts in the same month as its property, so history no longer plunges and jumps',
+      'Correct a balance and every month that used it updates, on Graphs and Net Worth alike',
+      'Dashed sections show where a balance was missing or out of date',
+    ],
+    link: { page: 'assets', label: 'See net worth' },
+    notes: [
+      'Graphs, Dashboard and Net Worth share one calculation, worked out from the balances you record. The old saved totals are kept as a backup in your data but no longer used',
+      'Deleting a liability linked to a property no longer removes the loan from net worth',
+      'Credit cards added as a Cash account now count as money owed',
+      'Accounts in another currency are converted with an exchange rate you enter in Settings. Until you add one, they’re left out of totals',
+      'Net worth ignores transactions dated in the future, and updating one savings account no longer stops spending being counted for the others',
+      'A paid-off debt can be set to $0, which keeps it in your history',
+      'A super or debt balance recorded for this month also updates the current balance',
+    ],
+  },
   {
     version: '2.12.0',
     date: '2026-11-15',

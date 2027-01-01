@@ -64,10 +64,29 @@ function ctBalanceAt(acctId, mo, ct) {
   });
   return best ? { value: Number(data[best]) || 0, carried: true, month: best } : { value: 0, carried: false, month: null };
 }
+// A$ per unit of an account's currency: the rate saved on the account, or for US dollars the
+// last one used on the Equities price sheet. Null when none has been entered.
+function ctFxRate(acct) {
+  var cur = (acct && acct.currency) || 'AUD';
+  if (cur === 'AUD') return 1;
+  if (Number(acct.fxRate) > 0) return Number(acct.fxRate);
+  var fx = cur === 'USD' ? load('cff_eq_fx') : null;
+  return fx && Number(fx.usdAud) > 0 ? Number(fx.usdAud) : null;
+}
+// ctBalanceAt in Australian dollars, as it counts towards totals. A credit card's balance is
+// money owed, so it's always negative however it was typed. An account in another currency with
+// no exchange rate counts as 0 with noRate set: US$1,000 isn't A$1,000.
+function ctAudBalanceAt(acctId, mo) {
+  var acct = (typeof ACCOUNTS !== 'undefined' && ACCOUNTS ? ACCOUNTS : []).find(function(a) { return a.id === acctId; }) || null;
+  var b = ctBalanceAt(acctId, mo), rate = ctFxRate(acct);
+  var v = /credit/i.test((acct && acct.acctType) || '') ? -Math.abs(b.value) : b.value;
+  return { value: rate === null ? 0 : v * rate, carried: b.carried, month: b.month, rate: rate,
+    currency: (acct && acct.currency) || 'AUD', noRate: rate === null && !!b.value };
+}
 // Total of every Cash Tracker account for a month, carrying each forward as above.
 function ctBankTotal(mo, ids) {
   ids = ids || CT_ACCTS.map(function(a) { return a.id; });
-  return ids.reduce(function(s, id) { return s + ctBalanceAt(id, mo).value; }, 0);
+  return ids.reduce(function(s, id) { return s + ctAudBalanceAt(id, mo).value; }, 0);
 }
 
 // 'YYYY-MM' → 'Sep 2026'
@@ -116,7 +135,6 @@ function ctSaveEntry(acctId, month, value, entryDate) {
   save(K.ct, CT);
   ctRenderSummary(); ctRenderChart(); ctRenderNet(); ctGoalStatus();
   if (acctId === 'offset') syncOffsetToMortgage();
-  try{if(typeof recordNetWorthSnapshot==='function')recordNetWorthSnapshot();}catch(e){}
 }
 
 function ctDelEntry(acctId, month) {
@@ -317,7 +335,7 @@ function ctRenderSummary(){
   const el=document.getElementById('ct-summary');if(!el)return;
   const months=ctAllMonths();
   const lm=months.length?months[months.length-1]:null;
-  const tots=CT_ACCTS.map(a=>lm?ctBalanceAt(a.id,lm).value:0);
+  const tots=CT_ACCTS.map(a=>lm?ctAudBalanceAt(a.id,lm).value:0);
   const grand=tots.reduce((s,v)=>s+v,0);
   // Dynamic breakdown by owner: sum all accounts, then by owner type
   const byOwner={shared:0,brenton:0,shelley:0,other:0};
@@ -339,7 +357,7 @@ function ctRenderChart(){
   const labels=months.map(m=>new Date(m+'-02').toLocaleString('default',{month:'short',year:'2-digit'}));
   const datasets=CT_ACCTS.map(a=>({
     label:ctLabel(a),
-    data:months.map(m=>(CT[a.id]||{})[m]!==undefined?(CT[a.id]||{})[m]:null),
+    data:months.map(m=>{const b=ctAudBalanceAt(a.id,m);return b.month===m&&!b.noRate?b.value:null;}),
     borderColor:a.color,backgroundColor:a.color+'22',pointRadius:4,tension:.3,fill:false,spanGaps:true
   }));
   const combined=months.map(m=>ctBankTotal(m));
@@ -401,14 +419,15 @@ function ctRenderNet(){
   let grandNow=0,grandPrev=0;
   let rows='';
   CT_ACCTS.forEach(a=>{
-    const nowBal=ctBalanceAt(a.id,lm);
+    const nowBal=ctAudBalanceAt(a.id,lm);
     const now=nowBal.value;
-    const prev=pm?ctBalanceAt(a.id,pm).value:null;
-    const carried=nowBal.carried?'<span class="dr-carried">as of '+esc(ctMonthLabel(nowBal.month))+'</span>':'';
+    const prev=pm?ctAudBalanceAt(a.id,pm).value:null;
+    const carried=nowBal.noRate?'<span class="dr-carried">Not counted: add a '+esc(nowBal.currency)+' exchange rate in Settings</span>'
+      :nowBal.carried?'<span class="dr-carried">as of '+esc(ctMonthLabel(nowBal.month))+'</span>':'';
     grandNow+=now;if(prev!==null)grandPrev+=prev;
     const diff=prev!==null?now-prev:null;
     const ds=diff===null?'—':`<span class="ct-diff ${diff>=0?'tone-green':'tone-danger'}">${diff>=0?'+':''}${fmt(diff)}</span>`;
-    rows+='<div class="dr"><div class="dr-k">'+iconTag(a.icon)+' '+ctLabel(a)+carried+'</div><div class="ct-net-r"><div class="dr-v">'+fmt(now)+'</div><div class="ct-net-diff">'+ds+'</div></div></div>';
+    rows+='<div class="dr"><div class="dr-k">'+iconTag(a.icon)+' '+ctLabel(a)+carried+'</div><div class="ct-net-r"><div class="dr-v">'+(nowBal.noRate?'—':fmt(now))+'</div><div class="ct-net-diff">'+ds+'</div></div></div>';
   });
   const gd=grandNow-grandPrev;
   rows+=`<div class="dr ct-net-total">
@@ -433,8 +452,8 @@ function ctExportCSV(){
   const months=ctAllMonths();if(!months.length){toast('⚠️ No data to export');return;}
   const hdrs=['Month',...CT_ACCTS.map(a=>ctLabel(a)),'Combined'];
   const rows=months.map(m=>{
-    const vals=CT_ACCTS.map(a=>(CT[a.id]||{})[m]||'');
-    const tot=ctBankTotal(m);
+    const vals=CT_ACCTS.map(a=>{const b=ctAudBalanceAt(a.id,m);return b.month===m&&!b.noRate?Math.round(b.value*100)/100:'';});
+    const tot=Math.round(ctBankTotal(m)*100)/100;
     return[new Date(m+'-02').toLocaleString('default',{month:'long',year:'numeric'}),...vals,tot].join(',');
   });
   const blob=new Blob([[hdrs.join(','),...rows].join('\n')],{type:'text/csv'});

@@ -998,8 +998,9 @@ hr.div{border:none;border-top:1px solid var(--border);margin:18px 0;}
 .nw-tbl .nw-th--l{text-align:left;}
 .nw-tbl .nw-th--nw{color:var(--primary-ink);}
 .nw-tbl .nw-td{padding:7px 12px;text-align:right;font-family:var(--font-mono);font-size:.8rem;border-bottom:1px solid var(--border);}
-.nw-tbl .nw-td--month{text-align:left;font-weight:600;color:var(--text);}
+.nw-tbl .nw-td--month{text-align:left;white-space:nowrap;font-weight:600;color:var(--text);}
 .nw-tbl .nw-td--bold{font-weight:700;}
+.nw-tbl .nw-est{margin-left:4px;font-family:var(--font-body);font-size:.68rem;color:var(--muted);}
 
 /* ══ EQUITIES / RSU ══ */
 .rsu-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border);}
@@ -1732,6 +1733,7 @@ hr.liab-hr{border:none;border-top:1px solid rgba(255,255,255,.07);margin:16px 0;
 .sett-acct-form-title{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--primary-ink);margin-bottom:12px;}
 .form-grid.sett-fg-icon{grid-template-columns:56px 1fr;}
 .form-grid.sett-fg-mt8{margin-top:8px;}
+.sett-acct-rate{margin-top:8px;}
 .sett-form-acts{display:flex;gap:8px;margin-top:4px;}
 .sett-acct-form.sett-acct-form--full{width:100%;}
 /* Dashboard Layout profile cards: each profile's accent colour */

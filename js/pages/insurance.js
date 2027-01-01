@@ -731,12 +731,14 @@ function projectSuper(d){
 
 function calcSuper(){
   const g=(id)=>parseFloat(document.getElementById(id)?.value)||0;
+  const oldB=nwSuperPerson('brenton'),oldS=nwSuperPerson('shelley');
   SUPER.b={balance:g('sb-balance'),age:g('sb-age'),retire:g('sb-retire'),salary:g('sb-salary'),
     sgc:g('sb-sgc'),extra:g('sb-extra'),inflation:g('sb-inflation'),
     ret:g('sb-return')||7, fees:g('sb-fees')||0.8};
   SUPER.s={balance:g('ss-balance'),age:g('ss-age'),retire:g('ss-retire'),salary:g('ss-salary'),
     sgc:g('ss-sgc'),extra:g('ss-extra'),ret:g('ss-return'),fees:g('ss-fees'),inflation:g('ss-inflation')};
   save(K.superdata,SUPER);
+  superRecordSingle('brenton',oldB);superRecordSingle('shelley',oldS);
   showSuperResults();renderSuperChart();renderD293Section();
 }
 

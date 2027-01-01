@@ -52,8 +52,9 @@ function liabAllMortgages() {
 
   var items = [];
   props.forEach(function(p, idx) {
-    // Skip: this property is linked to a LIABILITIES entry — that card represents it
-    if (p.linkedLiabilityId) return;
+    // Skip: this property is linked to a LIABILITIES entry — that card represents it. A link to
+    // an entry that no longer exists doesn't count, or the loan would drop out of net worth.
+    if (p.linkedLiabilityId && LIABILITIES.some(function(l) { return l.id === p.linkedLiabilityId; })) return;
     if (!p.balance) return;
 
     var r  = (Number(p.rate) || 0) / 100 / 12;
@@ -67,10 +68,8 @@ function liabAllMortgages() {
       var d = new Date(); d.setMonth(d.getMonth() + n);
       payoffDate = d.toLocaleDateString('en-AU', { month:'short', year:'numeric' });
     }
-    // First property keeps 'mortgage_primary' for backward-compat with monthly history data
-    var id = idx === 0 ? 'mortgage_primary' : ('mortgage_prop_' + p.id);
     items.push({
-      id: id, type: 'mortgage',
+      id: liabMortgageId(p), type: 'mortgage',
       lender: p.name || 'Home Loan',
       balance: Number(p.balance) || 0, originalBalance: Number(p.original) || 0,
       rate: Number(p.rate) || 0, rateType: 'variable', payment: repmt,
@@ -79,6 +78,13 @@ function liabAllMortgages() {
     });
   });
   return items;
+}
+
+// The id a property's own loan goes by when it isn't linked to a LIABILITIES entry. The first
+// property keeps 'mortgage_primary' for backward-compat with monthly history data.
+function liabMortgageId(p) {
+  var props = (MORTGAGE && MORTGAGE.properties) || [];
+  return (!props.length || props[0] === p) ? 'mortgage_primary' : 'mortgage_prop_' + p.id;
 }
 
 function liabTotal() {
@@ -92,6 +98,7 @@ function liabMonthlyTotal() {
   var total = 0;
   liabAllMortgages().forEach(function(m) { total += m.payment || 0; });
   LIABILITIES.forEach(function(l) {
+    if (!Number(l.balance)) return; // paid off
     if (l.type === 'hecs') {
       total += (Number(l.payment) || 0) / 12;
     } else {
@@ -643,7 +650,9 @@ function liabModalRateTypeChange() {
 
 function liabSave() {
   var get = function(id) { var el = document.getElementById(id); return el ? el.value : ''; };
-  var type = get('liab-m-type');
+  var was = liabEditIdx >= 0 ? LIABILITIES[liabEditIdx] : null;
+  // The list has no "Mortgage" option, so editing a linked home loan leaves it blank
+  var type = get('liab-m-type') || (was && was.type) || 'other';
   var lender = get('liab-m-lender').trim();
   var balance = parseFloat(get('liab-m-balance')) || 0;
   var originalBalance = parseFloat(get('liab-m-original')) || null;
@@ -660,7 +669,8 @@ function liabSave() {
   var addToBills = cbEl ? cbEl.checked : false;
 
   if (!lender) { toast('❌ Enter a lender name'); return; }
-  if (!balance) { toast('❌ Enter a current balance'); return; }
+  // $0 is a paid-off debt: keep it, so net worth history still shows what was owed
+  if (!balance && !(was && get('liab-m-balance').trim() !== '')) { toast('❌ Enter a current balance'); return; }
 
   var record = {
     id: liabEditIdx >= 0 ? LIABILITIES[liabEditIdx].id : 'liab_' + Date.now(),
@@ -687,6 +697,13 @@ function liabSave() {
     LIABILITIES.push(record);
   }
   try { save(K.liabilities, LIABILITIES); } catch(e) {}
+  liabSyncProperty(record.id, balance);
+  if (!was || Number(was.balance) !== balance) {
+    var lp = _liabLinkedMortgageProp(record.id);
+    nwRecordPoint(LIAB_MONTHLY, record.id, _nwCurrentMonth(), balance, was ? was.balance : 0,
+      (lp && _nwPropStart(lp)) || (openedDate || '').slice(0, 7));
+    save(K.liabMonthly, LIAB_MONTHLY);
+  }
 
   if (addToBills && dueDay && payment > 0 && type !== 'hecs') {
     try {
@@ -720,18 +737,26 @@ function liabSave() {
   liabCloseModal();
   liabRenderPage();
   if(typeof qsCheckAndAutoComplete==='function')qsCheckAndAutoComplete();
-  try{if(typeof nwRecordLiabMonth==='function')nwRecordLiabMonth(_nwCurrentMonth(),liabTotal());}catch(e){}
-  try{if(typeof recordNetWorthSnapshot==='function')recordNetWorthSnapshot();}catch(e){}
 }
 
 function liabConfirmDelete(id) {
-  if (!confirm('Delete this liability? This cannot be undone.')) return;
+  var prop = _liabLinkedMortgageProp(id);
+  if (!confirm(prop
+    ? 'Delete this liability?\n\nThe loan on ' + (prop.name || 'the property') + ' stays on the Mortgage tab and still counts in net worth. This cannot be undone.'
+    : 'Delete this liability?\n\nIt will also leave your net worth history. If you\'ve paid it off, edit it and set the balance to 0 instead. This cannot be undone.')) return;
   LIABILITIES = LIABILITIES.filter(function(l) { return l.id !== id; });
   try { save(K.liabilities, LIABILITIES); } catch(e) {}
+  if (prop) {
+    // The property's own loan takes over, with the balances recorded so far
+    prop.linkedLiabilityId = null;
+    save(K.mortgage, MORTGAGE);
+    var own = liabMortgageId(prop);
+    LIAB_MONTHLY[own] = Object.assign({}, LIAB_MONTHLY[own], LIAB_MONTHLY[id]);
+  }
+  delete LIAB_MONTHLY[id];
+  save(K.liabMonthly, LIAB_MONTHLY);
   toast('🗑 Liability deleted');
   liabRenderPage();
-  try{if(typeof nwRecordLiabMonth==='function')nwRecordLiabMonth(_nwCurrentMonth(),liabTotal());}catch(e){}
-  try{if(typeof recordNetWorthSnapshot==='function')recordNetWorthSnapshot();}catch(e){}
 }
 
 function liabSetSort(mode) {
@@ -771,31 +796,40 @@ function _liabMonthlyAllItems() {
   return items;
 }
 
-function _liabMonthlyTotalForMonth(mo) {
-  var total = 0;
-  _liabMonthlyAllItems().forEach(function(item) {
-    var hist = LIAB_MONTHLY[item.id] || {};
-    total += hist[mo] !== undefined ? hist[mo] : item.currentBalance;
-  });
-  return total;
+// A property and the liability it's linked to hold the same loan, so they change together
+function liabSyncProperty(liabId, balance) {
+  var p = _liabLinkedMortgageProp(liabId) || (liabAllMortgages().find(function(m) { return m.id === liabId; }) || {}).prop;
+  if (!p || Number(p.balance) === balance) return;
+  p.balance = balance;
+  if (MORTGAGE.properties && MORTGAGE.properties[0] === p) MORTGAGE.balance = balance;
+  save(K.mortgage, MORTGAGE);
 }
 
-function _liabMonthlyUpdateNW(mo) {
-  try {
-    if (typeof nwRecordLiabMonth !== 'function') return;
-    nwRecordLiabMonth(mo, _liabMonthlyTotalForMonth(mo));
-    if (typeof recordNetWorthSnapshot === 'function') recordNetWorthSnapshot();
-  } catch(e) {}
+// Records a month from the grid, keeping the old current balance for last month if needed
+function _liabMonthlySet(itemId, mo, balance) {
+  var l = LIABILITIES.find(function(x) { return x.id === itemId; });
+  var m = liabAllMortgages().find(function(x) { return x.id === itemId; });
+  var p = m ? m.prop : _liabLinkedMortgageProp(itemId);
+  nwRecordPoint(LIAB_MONTHLY, itemId, mo, balance, l ? l.balance : m ? m.balance : 0,
+    (p && _nwPropStart(p)) || ((l && l.openedDate) || '').slice(0, 7));
+  save(K.liabMonthly, LIAB_MONTHLY);
+  _liabMonthlyIsNow(itemId, mo, balance);
+}
+
+// A balance recorded for the month we're in is also the current balance
+function _liabMonthlyIsNow(itemId, mo, balance) {
+  if (mo !== _nwCurrentMonth()) return;
+  var l = LIABILITIES.find(function(x) { return x.id === itemId; });
+  if (l) { l.balance = balance; save(K.liabilities, LIABILITIES); }
+  liabSyncProperty(itemId, balance);
+  liabRenderPage();
 }
 
 function liabMonthSave(itemId) {
   var mo  = (document.getElementById('liab-mo-inp-' + itemId) || {}).value;
   var bal = parseFloat((document.getElementById('liab-mo-bal-' + itemId) || {}).value);
   if (!mo || isNaN(bal)) { toast('⚠️ Select month and enter balance'); return; }
-  if (!LIAB_MONTHLY[itemId]) LIAB_MONTHLY[itemId] = {};
-  LIAB_MONTHLY[itemId][mo] = bal;
-  save(K.liabMonthly, LIAB_MONTHLY);
-  _liabMonthlyUpdateNW(mo);
+  _liabMonthlySet(itemId, mo, bal);
   renderLiabMonthlyGrid();
   var balInp = document.getElementById('liab-mo-bal-' + itemId);
   if (balInp) balInp.value = '';
@@ -804,20 +838,14 @@ function liabMonthSave(itemId) {
 
 function liabMonthUpdate(itemId, mo, value) {
   var v = parseFloat(value);
-  if (!LIAB_MONTHLY[itemId]) LIAB_MONTHLY[itemId] = {};
-  if (!isNaN(v)) {
-    LIAB_MONTHLY[itemId][mo] = v;
-  } else {
-    delete LIAB_MONTHLY[itemId][mo];
-  }
+  if (!isNaN(v)) { _liabMonthlySet(itemId, mo, v); return; }
+  if (LIAB_MONTHLY[itemId]) delete LIAB_MONTHLY[itemId][mo];
   save(K.liabMonthly, LIAB_MONTHLY);
-  _liabMonthlyUpdateNW(mo);
 }
 
 function liabMonthDel(itemId, mo) {
   if (LIAB_MONTHLY[itemId]) delete LIAB_MONTHLY[itemId][mo];
   save(K.liabMonthly, LIAB_MONTHLY);
-  _liabMonthlyUpdateNW(mo);
   renderLiabMonthlyGrid();
 }
 

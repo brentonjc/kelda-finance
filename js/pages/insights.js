@@ -80,16 +80,14 @@ function insRenderNWChart() {
   if (!canvas) return;
   if (insNWChart) { insNWChart.destroy(); insNWChart = null; }
 
-  var hist = [];
-  try { hist = JSON.parse(localStorage.getItem('cff_networth_history') || '[]') || []; } catch(e) {}
-
-  // One entry per month — last entry per month wins
+  // From the first month whose total is known
+  var monthly = nwMonthly();
+  while (monthly.length && monthly[0].netWorth === null) monthly.shift();
   var moMap = {};
-  for (var i = 0; i < hist.length; i++) {
-    var e = hist[i];
-    if (e.date) moMap[e.date.slice(0,7)] = e;
-  }
-  var moKeys = Object.keys(moMap).sort();
+  monthly.forEach(function(e) { moMap[e.month] = e; });
+  var moKeys = monthly.map(function(e) { return e.month; });
+  var noteEl = document.getElementById('ins-nw-note');
+  if (noteEl) noteEl.hidden = !monthly.some(function(e) { return e.estimated; });
 
   // ── Delta chips (change vs N months ago) ───────────────────
   if (deltaEl) {
@@ -149,7 +147,8 @@ function insRenderNWChart() {
         tension: 0.35,
         pointRadius: pr,
         pointHoverRadius: 6,
-        borderWidth: 2.5
+        borderWidth: 2.5,
+        segment: { borderDash: function(c) { return nwSegmentDash(monthly, c); } }
       }]
     },
     options: {
@@ -157,7 +156,8 @@ function insRenderNWChart() {
       interaction: { mode: 'index', intersect: false },
       plugins: {
         legend: { display: false },
-        tooltip: { callbacks: { label: function(c) { return ' Net Worth: ' + fmt(c.parsed.y); } } }
+        tooltip: { callbacks: { label: function(c) { return ' Net Worth: ' + fmt(c.parsed.y); },
+          footer: function(items) { return items.length ? nwEstText(monthly[items[0].dataIndex]) : ''; } } }
       },
       scales: {
         x: { grid: { display: false }, ticks: { color: muted, font: { family: 'DM Sans' } } },
