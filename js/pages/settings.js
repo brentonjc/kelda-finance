@@ -469,13 +469,28 @@ var _AU_BANKS   = [
 ];
 
 function _settAcctCurrSel(cur) {
-  var html = '<select id="sett-acct-cur">';
+  var html = '<select id="sett-acct-cur" onchange="settAcctCurChange(this)">';
   for (var i = 0; i < _CURRENCIES.length; i++) {
     html += '<option value="' + _CURRENCIES[i] + '"' + (_CURRENCIES[i] === cur ? ' selected' : '') + '>' + _CURRENCIES[i] + '</option>';
   }
   html += '</select>';
   return html;
 }
+// Exchange rate for an account that isn't in Australian dollars. Typed in, since nothing is
+// fetched: without it the balance can't count towards totals.
+function _settAcctRateField(selId, cur, rate, inUse) {
+  return '<div class="sett-acct-rate" id="' + selId + '-rate-row"' + (cur === 'AUD' ? ' hidden' : '') + '>'
+    + '<label class="lbl" for="' + selId + '-rate">A$ for 1 <span id="' + selId + '-rate-cur">' + cur + '</span></label>'
+    + '<input type="number" id="' + selId + '-rate" min="0" step="any" inputmode="decimal" placeholder="' + (inUse || 'e.g. 1.52') + '" class="sett-in16" value="' + (rate && cur !== 'AUD' ? rate : '') + '"/>'
+    + '<div class="field-hint">Converts this account into Australian dollars for your totals and net worth.</div></div>';
+}
+function settAcctCurChange(sel) {
+  document.getElementById(sel.id + '-rate-row').hidden = sel.value === 'AUD';
+  document.getElementById(sel.id + '-rate-cur').textContent = sel.value;
+  var rate = document.getElementById(sel.id + '-rate');
+  rate.value = ''; rate.placeholder = 'e.g. 1.52';   // a rate belongs to one currency
+}
+function _settAcctRateVal(selId) { return parseFloat((document.getElementById(selId + '-rate') || {}).value) || null; }
 function _settAcctLocSel(loc) {
   var html = '<select id="sett-acct-loc">';
   for (var i = 0; i < _LOCATIONS.length; i++) {
@@ -485,7 +500,7 @@ function _settAcctLocSel(loc) {
   return html;
 }
 function _settAcctCurrSelFor(id, cur) {
-  var html = '<select id="sett-acct-cur-' + id + '">';
+  var html = '<select id="sett-acct-cur-' + id + '" onchange="settAcctCurChange(this)">';
   for (var i = 0; i < _CURRENCIES.length; i++) {
     html += '<option value="' + _CURRENCIES[i] + '"' + (_CURRENCIES[i] === cur ? ' selected' : '') + '>' + _CURRENCIES[i] + '</option>';
   }
@@ -568,6 +583,7 @@ function _settAcctAddForm() {
     + '<div><label class="lbl">Bank</label>' + _settAcctBankSel('sett-acct-bank', '') + '</div>'
     + '<div><label class="lbl">Currency</label>' + _settAcctCurrSel('AUD') + '</div>'
     + '</div>'
+    + _settAcctRateField('sett-acct-cur', 'AUD', null)
     + '<div class="sett-form-acts">'
     + '<button class="btn btn-primary btn-sm" onclick="settAcctAdd()">Add Account</button>'
     + '<button class="btn btn-ghost btn-sm" onclick="settAcctCancelAdd()">Cancel</button>'
@@ -592,7 +608,7 @@ function settAcctAdd() {
   var cur  = (document.getElementById('sett-acct-cur') || {}).value || 'AUD';
   var bank = (document.getElementById('sett-acct-bank') || {}).value || '';
   var newId = 'acct_' + Date.now().toString(36);
-  ACCOUNTS.push({ id:newId, name:name, icon:icon, currency:cur, bank:bank, location:'Australia', color:'#818CF8', isCore:false });
+  ACCOUNTS.push({ id:newId, name:name, icon:icon, currency:cur, fxRate:cur === 'AUD' ? null : _settAcctRateVal('sett-acct-cur'), bank:bank, location:'Australia', color:'#818CF8', isCore:false });
   save(K.accounts, ACCOUNTS);
   _settAcctsRefresh();
   settAcctCancelAdd();
@@ -614,6 +630,7 @@ function settAcctEdit(id) {
     + '<div><label class="lbl">Bank</label>' + _settAcctBankSel('sett-acct-bank-' + _settEsc(id), a.bank||'') + '</div>'
     + '<div><label class="lbl">Currency</label>' + _settAcctCurrSelFor(id, a.currency||'AUD') + '</div>'
     + '</div>'
+    + _settAcctRateField('sett-acct-cur-' + _settEsc(id), a.currency || 'AUD', a.fxRate, ctFxRate(a))
     + '<div class="sett-form-acts">'
     + '<button class="btn btn-primary btn-sm" onclick="settAcctSave(\'' + _settEsc(id) + '\')">Save</button>'
     + '<button class="btn btn-ghost btn-sm" onclick="settAcctCancel()">Cancel</button>'
@@ -630,7 +647,7 @@ function settAcctSave(id) {
   var bankEl = document.getElementById('sett-acct-bank-' + id);
   if (nameEl) a.name = nameEl.value.trim() || a.name;
   if (iconEl) a.icon = iconEl.value.trim() || a.icon || 'building-bank';
-  if (curEl)  a.currency = curEl.value;
+  if (curEl)  { a.currency = curEl.value; a.fxRate = a.currency === 'AUD' ? null : _settAcctRateVal('sett-acct-cur-' + id); }
   if (bankEl) a.bank = bankEl.value;
   save(K.accounts, ACCOUNTS);
   // Keep USER_CONFIG in sync for core accounts
@@ -652,7 +669,7 @@ function settAcctCancel() {
 function settAcctDelete(id) {
   var a = ACCOUNTS.find(function(x){ return x.id === id; });
   if (!a || a.isCore) return;
-  if (!confirm('Delete "' + a.name + '"?\n\nAny balance data for this account will also be removed.')) return;
+  if (!confirm('Delete "' + a.name + '"?\n\nIts balances will also be removed, including from your net worth history.')) return;
   if (typeof goalsAccountRemoved === 'function') goalsAccountRemoved(id); // before its balances go
   ACCOUNTS = ACCOUNTS.filter(function(x){ return x.id !== id; });
   // Clean up CT balance data

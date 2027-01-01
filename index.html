@@ -1453,6 +1453,7 @@ window.addEventListener('unhandledrejection',function(e){
         </div>
         <div id="ins-nw-deltas" class="ins-nw-deltas"></div>
         <div class="db-chart-fill db-chart-fill--lg"><canvas id="ins-nw-chart"></canvas></div>
+        <div id="ins-nw-note" class="field-hint" hidden>Dashed sections are estimates: a balance was missing or out of date that month.</div>
       </div>
 
       <!-- Income Flow Sankey -->
@@ -2524,7 +2525,7 @@ window.addEventListener('unhandledrejection',function(e){
       <div class="as-hist-hd">
         <div>
           <div class="section-label section-label--mb2"><i class="ti ti-calendar"></i> Monthly Net Worth History</div>
-          <div class="as-sub">Snapshot recorded automatically each time you save a balance, liability, or asset. Components shown when available.</div>
+          <div class="as-sub">Worked out from the balances you record. Months marked “est.” use a balance from another month.</div>
         </div>
         <button class="btn btn-ghost btn-sm" onclick="renderNetWorthHistory()">↻ Refresh</button>
       </div>
@@ -3489,6 +3490,7 @@ window.addEventListener('unhandledrejection',function(e){
 <script defer src="js/profiles.js"></script>
 <script defer src="js/goals-calc.js"></script>
 <script defer src="js/data.js"></script>
+<script defer src="js/networth.js"></script>
 <script defer src="js/auth.js"></script>
 <script defer src="js/app.js"></script>
 <!-- Pages -->

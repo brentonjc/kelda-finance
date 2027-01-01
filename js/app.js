@@ -807,7 +807,7 @@ var _HOW_TO = {
   ]},
   insights: { title:'Insights & Analytics', items:[
     {icon:'calendar', h:'Period navigation', b:'Switch between Monthly and Yearly views using the toggle. Navigate with the arrows or tap "Today" to return to the current period.'},
-    {icon:'trending-up', h:'Net worth chart', b:'Shows your recorded net worth over time from the Cash Tracker history. Each point is a monthly snapshot — update your Cash Tracker regularly for accurate trend data.'},
+    {icon:'trending-up', h:'Net worth chart', b:'Worked out each month from the cash, super, property, equities and debt balances you record. Dashed sections are estimates: a balance for that month was missing or old.'},
     {icon:'cash-off', h:'Income flow (Sankey)', b:'The Sankey diagram shows how your income splits across spending categories. Hover or tap any flow to see the exact amount and percentage.'},
     {icon:'search', h:'Category drilldown', b:'The category and subcategory charts let you drill into exactly where money is going. Use the subcategory chart to find high-spend areas.'}
   ]},

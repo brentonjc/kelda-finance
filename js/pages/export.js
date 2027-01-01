@@ -959,7 +959,7 @@ const EXPORT_SECTIONS = [
       downloadFile(['Field,Value', ...rows].join('\n'), exportFilename('mortgage', 'csv'), 'text/csv');
       toast('✅ Mortgage exported');
     },
-    clear: () => { if(confirm('Clear mortgage details?')) { MORTGAGE={}; save(K.mortgage,MORTGAGE); renderMortgage(); toast('🗑️ Mortgage cleared'); renderExportPage(); } }
+    clear: () => { if(confirm('Clear mortgage details?')) { nwForgetProperties(); MORTGAGE={}; save(K.mortgage,MORTGAGE); renderMortgage(); toast('🗑️ Mortgage cleared'); renderExportPage(); } }
   },
   {
     key: 'cash', label: 'Cash Tracker', icon: 'building-bank',

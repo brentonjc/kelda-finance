@@ -9,402 +9,8 @@ function _dbDaysDiff(dateStr) {
 }
 
 // ══════════════════════════════════════════════════════════════
-// GAMIFICATION — Health Score · Streaks · Nudges · NW History
+// GAMIFICATION — Health Score · Streaks · Nudges
 // ══════════════════════════════════════════════════════════════
-
-// ── Net Worth Snapshot recorder ───────────────────────────────
-// Computes the current net worth and all component values.
-// Returns { bank, super_, property, equities, liabilities, netWorth }.
-function computeCurrentNetWorth() {
-  var months  = (typeof ctAllMonths === 'function') ? ctAllMonths() : [];
-  var lm      = months.length ? months[months.length - 1] : null;
-
-  // Bank: all CT accounts for the most recent month, projected forward with any
-  // income/expenses logged since — so net worth stays live between manual balance updates.
-  var ctAcctsIds = (typeof CT_ACCTS !== 'undefined' && CT_ACCTS && CT_ACCTS.length)
-    ? CT_ACCTS.map(function(a){ return a.id; })
-    : ['offset','home','sav1','sav2'];
-  var bank = lm ? ctBankTotal(lm, ctAcctsIds) : 0;
-  bank += _nwUnreconciledCashflow(lm);
-
-  // Super: use multi-account totals if available, fall back to legacy SUPER fields
-  var super_ = _nwSuperCurrentTotal();
-
-  // Property: sum all mortgage property homeValues
-  var property = 0;
-  var mortProps = (MORTGAGE && MORTGAGE.properties && Array.isArray(MORTGAGE.properties))
-    ? MORTGAGE.properties : (MORTGAGE && MORTGAGE.homeValue ? [MORTGAGE] : []);
-  mortProps.forEach(function(p){ property += Number(p.homeValue)||0; });
-
-  // Equities
-  var equities = (typeof eqTotalEquitiesValue === 'function') ? eqTotalEquitiesValue() : 0;
-
-  // Liabilities (includes all mortgage balances)
-  var liabilities = (typeof liabTotal === 'function') ? liabTotal()
-    : mortProps.reduce(function(s,p){ return s + (Number(p.balance)||0); }, 0);
-
-  // Estimated tax payable from Tax (Beta): derived, kept out of `liabilities` so health
-  // ratios and the month-by-month history back-fill don't pick it up. 0 when the beta is off.
-  var tax = 0;
-  try { tax = (typeof taxNetWorthDeduction === 'function') ? taxNetWorthDeduction() : 0; } catch(e) { tax = 0; }
-
-  var netWorth = bank + super_ + property + equities - liabilities - tax;
-  return { bank: Math.round(bank), super_: Math.round(super_), property: Math.round(property),
-           equities: Math.round(equities), liabilities: Math.round(liabilities), tax: Math.round(tax),
-           netWorth: Math.round(netWorth * 100) / 100 };
-}
-
-// ── Link income/expenses into net worth between Cash Tracker updates ──
-// If the user hasn't yet entered this month's account balances, project the
-// last known bank total forward using transactions logged after that month.
-function _nwUnreconciledCashflow(lastCtMonth) {
-  try {
-    var nowMonth = _nwCurrentMonth();
-    if (!lastCtMonth || lastCtMonth >= nowMonth) return 0;
-    // Balances are household-wide, so every profile's transactions count;
-    // activeTX() would give Brenton and Shelley different net worths.
-    var net = 0;
-    (TX || []).forEach(function(t) {
-      if (!t.date || t.date.slice(0,7) <= lastCtMonth) return;
-      if (typeof isTransfer === 'function' && isTransfer(t)) return;
-      if (t.catId === 'transfers' || (t.category||'').toLowerCase() === 'transfers') return;
-      if (t.type === 'income') net += Number(t.amount) || 0;
-      else if (t.type === 'expense') net -= Number(t.amount) || 0;
-    });
-    return net;
-  } catch(e) { return 0; }
-}
-
-// Helper: current super total across both profiles
-function _nwSuperCurrentTotal() {
-  if (typeof SUPER_ACCTS !== 'undefined') {
-    var all = [];
-    if (Array.isArray(SUPER_ACCTS)) { all = SUPER_ACCTS; }
-    else { ['brenton','shelley'].forEach(function(k){ if(SUPER_ACCTS[k])all=all.concat(SUPER_ACCTS[k]); }); }
-    if (all.length) return all.reduce(function(s,a){ return s+(Number(a.balance)||0); }, 0);
-  }
-  var supB = (SUPER && SUPER.b && SUPER.b.balance) ? Number(SUPER.b.balance) : 0;
-  var supS = (SUPER && SUPER.s && SUPER.s.balance) ? Number(SUPER.s.balance) : 0;
-  return supB + supS;
-}
-
-// ── Record today's snapshot ───────────────────────────────────
-function recordNetWorthSnapshot() {
-  try {
-    var nw = computeCurrentNetWorth();
-    var d = new Date();
-    var todayStr = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
-
-    var hist = [];
-    try { hist = JSON.parse(localStorage.getItem('cff_networth_history') || '[]') || []; } catch(e) { hist = []; }
-
-    var entry = { date: todayStr, netWorth: nw.netWorth,
-                  bank: nw.bank, super_: nw.super_, property: nw.property,
-                  equities: nw.equities, liabilities: nw.liabilities };
-    // Estimated tax is an assumption, not a measured balance: keep it and flag the entry
-    if (nw.tax) { entry.tax = nw.tax; entry.estimated = true; }
-    var idx = -1;
-    for (var i = 0; i < hist.length; i++) { if (hist[i].date === todayStr) { idx = i; break; } }
-    if (idx >= 0) { hist[idx] = entry; } else { hist.push(entry); }
-    if (hist.length > 730) hist = hist.slice(hist.length - 730);
-    try { localStorage.setItem('cff_networth_history', JSON.stringify(hist)); } catch(e) {}
-
-    // Also back-fill any CT months that don't yet have a NW entry
-    _nwBackfillFromCT(hist);
-  } catch(e) { console.warn('recordNetWorthSnapshot error', e); }
-}
-
-// ── One-time heal of contaminated back-filled history ─────────
-// Earlier builds back-filled every Cash Tracker month with the CURRENT total
-// liabilities (and property/equities), so debts/assets appeared in months
-// before they existed. Those auto-generated rows are tagged `_backfilled`.
-// Drop them once; the now start-date-aware _nwBackfillFromCT regenerates them
-// correctly on the very next recordNetWorthSnapshot() call. Manually recorded
-// snapshots are left untouched.
-function _nwMigrateBackfilled() {
-  try {
-    if (localStorage.getItem('cff_nw_backfill_migrated_v1')) return;
-    var hist = [];
-    try { hist = JSON.parse(localStorage.getItem('cff_networth_history') || '[]') || []; } catch(e) { hist = []; }
-    var cleaned = hist.filter(function(e) { return !e._backfilled; });
-    if (cleaned.length !== hist.length) {
-      localStorage.setItem('cff_networth_history', JSON.stringify(cleaned));
-    }
-    localStorage.setItem('cff_nw_backfill_migrated_v1', '1');
-  } catch(e) { console.warn('_nwMigrateBackfilled error', e); }
-}
-
-// ── Back-fill NW history using Cash Tracker months as backbone ─
-// Uses component monthly histories where recorded; falls back to
-// current values so every CT month immediately shows a net worth.
-function _nwBackfillFromCT(existingHist) {
-  try {
-    var ctMonths = (typeof ctAllMonths === 'function') ? ctAllMonths() : [];
-    if (!ctMonths.length) return;
-
-    var ctx = _nwMonthContext();
-
-    // Build month→existing entry map
-    var moMap = {};
-    existingHist.forEach(function(e){ if(e.date) moMap[e.date.slice(0,7)] = true; });
-
-    var changed = false;
-    ctMonths.forEach(function(mo) {
-      if (moMap[mo]) return; // already have an entry for this month
-      existingHist.push(_nwEntryForMonth(mo, ctx));
-      changed = true;
-    });
-
-    if (changed) {
-      existingHist.sort(function(a,b){ return a.date < b.date ? -1 : 1; });
-      if (existingHist.length > 730) existingHist = existingHist.slice(existingHist.length - 730);
-      try { localStorage.setItem('cff_networth_history', JSON.stringify(existingHist)); } catch(e) {}
-    }
-  } catch(e) { console.warn('_nwBackfillFromCT error', e); }
-}
-
-// Everything _nwEntryForMonth needs that doesn't change month to month.
-function _nwMonthContext() {
-  var ctAcctsIds = (typeof CT_ACCTS !== 'undefined' && CT_ACCTS && CT_ACCTS.length)
-    ? CT_ACCTS.map(function(a){ return a.id; }) : ['offset','home','sav1','sav2'];
-
-  // Current fallback values (used when no per-month entry exists)
-  var currentNW = computeCurrentNetWorth();
-
-  // ── Earliest legitimate month for each date-bound component ───
-  // Property, equities and liabilities must NOT be back-filled into months
-  // before they existed, or the history shows debt/assets that predate the
-  // mortgage/holding. Bank and super are always present so need no guard.
-  var propAcqMo = null;
-  if (MORTGAGE && MORTGAGE.properties && MORTGAGE.properties.length) {
-    MORTGAGE.properties.forEach(function(p) {
-      if (p.acquiredDate) { var d = p.acquiredDate.slice(0,7); if (!propAcqMo || d < propAcqMo) propAcqMo = d; }
-    });
-  }
-  if (!propAcqMo && MORTGAGE && MORTGAGE.acquiredDate) propAcqMo = MORTGAGE.acquiredDate.slice(0,7);
-
-  var eqStartMo = null;
-  if (typeof EQUITIES !== 'undefined' && EQUITIES.length) {
-    EQUITIES.forEach(function(h) {
-      var d = (h.purchaseDate || h.grantDate || '').slice(0,7);
-      if (d && (!eqStartMo || d < eqStartMo)) eqStartMo = d;
-    });
-  }
-
-  // Load component histories
-  var superHist = {}; try { superHist    = JSON.parse(localStorage.getItem('cff_super_history')    || '{}') || {}; } catch(e) {}
-  var mortHist  = {}; try { mortHist     = JSON.parse(localStorage.getItem('cff_mortgage_history') || '{}') || {}; } catch(e) {}
-  var eqHist    = {}; try { eqHist       = JSON.parse(localStorage.getItem('cff_eq_history')       || '{}') || {}; } catch(e) {}
-  var liabHist  = {}; try { liabHist     = JSON.parse(localStorage.getItem('cff_liab_history')     || '{}') || {}; } catch(e) {}
-
-  var liabStartMo = propAcqMo;
-  if (typeof LIABILITIES !== 'undefined') {
-    LIABILITIES.forEach(function(l) {
-      var d = (l.openedDate || l.startDate || '').slice(0,7);
-      if (d && (!liabStartMo || d < liabStartMo)) liabStartMo = d;
-    });
-  }
-  Object.keys(liabHist).forEach(function(d) { if (!liabStartMo || d < liabStartMo) liabStartMo = d; });
-
-  return { ctAcctsIds: ctAcctsIds,
-    fallbackSuper: currentNW.super_, fallbackProp: currentNW.property,
-    fallbackEq: currentNW.equities, fallbackLiab: currentNW.liabilities,
-    propAcqMo: propAcqMo, eqStartMo: eqStartMo, liabStartMo: liabStartMo,
-    superHist: superHist, mortHist: mortHist, eqHist: eqHist, liabHist: liabHist };
-}
-
-// One month-end history entry, tagged _backfilled so it can be regenerated.
-function _nwEntryForMonth(mo, ctx) {
-  // Bank from CT; an account with no entry this month carries its last balance
-  var bank = ctBankTotal(mo, ctx.ctAcctsIds);
-
-  // Super
-  var sh     = ctx.superHist[mo];
-  var super_ = sh ? ((sh.brenton||0) + (sh.shelley||0)) : ctx.fallbackSuper;
-
-  // Property — nothing before acquisition month
-  var mh       = ctx.mortHist[mo];
-  var property = (ctx.propAcqMo && mo < ctx.propAcqMo) ? 0 : (mh ? (mh.homeValue||0) : ctx.fallbackProp);
-
-  // Equities — nothing before earliest holding
-  var equities = (ctx.eqStartMo && mo < ctx.eqStartMo) ? 0
-    : ((typeof ctx.eqHist[mo] !== 'undefined') ? ctx.eqHist[mo] : ctx.fallbackEq);
-
-  // Liabilities (includes mortgage balance) — nothing before debt existed
-  var liabilities = (ctx.liabStartMo && mo < ctx.liabStartMo) ? 0
-    : ((typeof ctx.liabHist[mo] !== 'undefined') ? ctx.liabHist[mo] : ctx.fallbackLiab);
-
-  var netWorth = bank + super_ + property + equities - liabilities;
-
-  // Use last day of the month as the date
-  var yr = parseInt(mo.slice(0,4)), m = parseInt(mo.slice(5,7));
-  var lastDay = new Date(yr, m, 0).getDate();
-  var dateStr = mo + '-' + String(lastDay).padStart(2,'0');
-
-  return { date: dateStr, netWorth: Math.round(netWorth*100)/100,
-    bank: Math.round(bank), super_: Math.round(super_), property: Math.round(property),
-    equities: Math.round(equities), liabilities: Math.round(liabilities),
-    _backfilled: true };
-}
-
-// Regenerate the month-end entries for the given past months after their Cash
-// Tracker balances changed (e.g. a balance sync). Snapshots recorded on a real
-// day are kept; other months are left alone. The current month is covered by
-// recordNetWorthSnapshot(), which rewrites today's entry.
-function nwRefreshMonths(months) {
-  var hist = load('cff_networth_history') || [];
-  var ctx = _nwMonthContext();
-  var cur = _nwCurrentMonth();
-  (months || []).forEach(function(mo) {
-    if (mo >= cur) return;
-    hist = hist.filter(function(e) { return !(e._backfilled && e.date && e.date.slice(0,7) === mo); });
-    hist.push(_nwEntryForMonth(mo, ctx));
-  });
-  hist.sort(function(a,b){ return a.date < b.date ? -1 : 1; });
-  if (hist.length > 730) hist = hist.slice(hist.length - 730);
-  if (!saveChecked('cff_networth_history', hist)) throw new Error('Could not save net worth history');
-  recordNetWorthSnapshot();
-}
-
-// ── Save per-component monthly values ─────────────────────────
-// Called by super/mortgage/equities/liabilities save functions.
-function nwRecordSuperMonth(mo, bretonTotal, shelleyTotal) {
-  try {
-    var h = {}; try { h = JSON.parse(localStorage.getItem('cff_super_history') || '{}') || {}; } catch(e) {}
-    h[mo] = { brenton: Math.round(bretonTotal||0), shelley: Math.round(shelleyTotal||0) };
-    localStorage.setItem('cff_super_history', JSON.stringify(h));
-  } catch(e) {}
-}
-
-function nwRecordMortgageMonth(mo, homeValue, balance) {
-  try {
-    var h = {}; try { h = JSON.parse(localStorage.getItem('cff_mortgage_history') || '{}') || {}; } catch(e) {}
-    h[mo] = { homeValue: Math.round(homeValue||0), balance: Math.round(balance||0) };
-    localStorage.setItem('cff_mortgage_history', JSON.stringify(h));
-  } catch(e) {}
-}
-
-function nwRecordEqMonth(mo, totalValue) {
-  try {
-    var h = {}; try { h = JSON.parse(localStorage.getItem('cff_eq_history') || '{}') || {}; } catch(e) {}
-    h[mo] = Math.round(totalValue||0);
-    localStorage.setItem('cff_eq_history', JSON.stringify(h));
-  } catch(e) {}
-}
-
-function nwRecordLiabMonth(mo, totalBalance) {
-  try {
-    var h = {}; try { h = JSON.parse(localStorage.getItem('cff_liab_history') || '{}') || {}; } catch(e) {}
-    h[mo] = Math.round(totalBalance||0);
-    localStorage.setItem('cff_liab_history', JSON.stringify(h));
-  } catch(e) {}
-}
-
-// Helper: current YYYY-MM string
-function _nwCurrentMonth() {
-  var d = new Date();
-  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
-}
-
-// ── Populate historical net worth from transactions ─────────────
-function populateNetWorthHistory() {
-  try {
-    var hist = [];
-    try { hist = JSON.parse(localStorage.getItem('cff_networth_history') || '[]') || []; } catch(e) { hist = []; }
-
-    // If we already have significant history, skip regeneration
-    if (hist.length >= 3) return;
-
-    // Find earliest transaction date
-    var txns = TX || [];
-    if (txns.length === 0) return;
-
-    var earliest = null;
-    txns.forEach(function(t) {
-      if (t.date && (!earliest || t.date < earliest)) {
-        earliest = t.date;
-      }
-    });
-
-    if (!earliest) return;
-
-    // Parse earliest date
-    var parts = earliest.split('-');
-    var startYear = parseInt(parts[0]);
-    var startMonth = parseInt(parts[1]);
-    var startDay = parseInt(parts[2]);
-
-    // Generate net worth for each month from start to today
-    var hist = [];
-    var now = new Date();
-    var currentYear = now.getFullYear();
-    var currentMonth = now.getMonth() + 1;
-
-    var year = startYear;
-    var month = startMonth;
-
-    while (year < currentYear || (year === currentYear && month <= currentMonth)) {
-      // Use the last day of each month (or current day for current month)
-      var lastDay;
-      if (year === currentYear && month === currentMonth) {
-        lastDay = now.getDate();
-      } else {
-        var nextMonth = new Date(year, month, 0);
-        lastDay = nextMonth.getDate();
-      }
-
-      var dateStr = year + '-' + String(month).padStart(2,'0') + '-' + String(lastDay).padStart(2,'0');
-
-      // Calculate net worth as of this date
-      var nw = 0;
-
-      // Transactions up to this date
-      var txBalance = 0;
-      txns.forEach(function(t) {
-        if (t.date && t.date <= dateStr) {
-          if (t.type === 'income') {
-            txBalance += Number(t.amount);
-          } else {
-            txBalance -= Number(t.amount);
-          }
-        }
-      });
-      nw += txBalance;
-
-      // Super balances (assume constant, use current)
-      var supB = (SUPER && SUPER.b && SUPER.b.balance) ? Number(SUPER.b.balance) : 0;
-      var supS = (SUPER && SUPER.s && SUPER.s.balance) ? Number(SUPER.s.balance) : 0;
-      nw += supB + supS;
-
-      // Home value and mortgage (assume constant, use current)
-      var homeVal = (MORTGAGE && MORTGAGE.homeValue) ? Number(MORTGAGE.homeValue) : 0;
-      var mortgageBal = (MORTGAGE && MORTGAGE.balance) ? Number(MORTGAGE.balance) : 0;
-      nw += homeVal - mortgageBal;
-
-      // Equities (assume constant, use current)
-      var eqV = (typeof eqTotalEquitiesValue === 'function') ? eqTotalEquitiesValue() : 0;
-      nw += eqV;
-
-      // Liabilities (assume constant, use current)
-      var otherLiab = (typeof liabTotal === 'function') ? liabTotal() : 0;
-      nw -= otherLiab;
-
-      hist.push({ date: dateStr, netWorth: Math.round(nw * 100) / 100 });
-
-      // Move to next month
-      month++;
-      if (month > 12) {
-        month = 1;
-        year++;
-      }
-    }
-
-    // Keep last 730 days
-    if (hist.length > 730) hist = hist.slice(Math.max(0, hist.length - 730));
-
-    try { localStorage.setItem('cff_networth_history', JSON.stringify(hist)); } catch(e) {}
-  } catch(e) { console.warn('populateNetWorthHistory error', e); }
-}
 
 // ── Action Cards (static 3-item priority list) ────────────────
 function generateActionCards() {
@@ -812,9 +418,6 @@ function renderDashboard() {
 
   // ── Data-recording side effects (kept from the previous dashboard) ──
   try { migrateTxCategories(); } catch(e) {}
-  try { populateNetWorthHistory(); } catch(e) { console.warn('populate nw history', e); }
-  try { _nwMigrateBackfilled(); } catch(e) { console.warn('nw backfill migrate', e); }
-  try { recordNetWorthSnapshot(); } catch(e) { console.warn('nw snapshot', e); }
   try { if (typeof blEnsureBillsReady === 'function') blEnsureBillsReady(); } catch(e) { console.warn('bills ready', e); }
 
   try { kdRenderDashboard(); }
@@ -999,7 +602,7 @@ function renderAcctVisModal() {
   if (!accts.length) { el.innerHTML = '<div class="kd-empty">No accounts yet.</div>'; return; }
   el.innerHTML = accts.map(function(a) {
     var nm = (typeof ctLabel === 'function') ? ctLabel(a) : a.id;
-    var bal = lm ? ctBalanceAt(a.id, lm).value : 0;
+    var bal = lm ? ctAudBalanceAt(a.id, lm).value : 0;
     var isHidden = hidden.indexOf(a.id) !== -1;
     return '<label class="acctvis-row">'
       + '<input type="checkbox" ' + (isHidden ? '' : 'checked') + ' onchange="kdToggleAcctVisible(\'' + a.id + '\')"/>'
@@ -1180,7 +783,7 @@ function kdRenderDashboard() {
   var prevM = months.length >= 2 ? months[months.length - 2] : null;
   var last6 = months.slice(-6);
   var accts = (typeof CT_ACCTS !== 'undefined' && CT_ACCTS) ? CT_ACCTS : [];
-  function bal(id, m) { return ctBalanceAt(id, m).value; }
+  function bal(id, m) { return ctAudBalanceAt(id, m).value; }
   var cash = accts.reduce(function(s, a) { return s + (lm ? bal(a.id, lm) : 0); }, 0);
   var prevCash = accts.reduce(function(s, a) { return s + (prevM ? bal(a.id, prevM) : 0); }, 0);
 
@@ -1264,13 +867,14 @@ function kdRenderDashboard() {
     var nm = (typeof ctLabel === 'function') ? ctLabel(a) : (typeof getAccountName === 'function' ? getAccountName(a.id) : a.id);
     var meta = kdAcctMeta(nm);
     var b = lm ? bal(a.id, lm) : 0;
+    var noRate = lm && ctAudBalanceAt(a.id, lm).noRate;
     var pb = prevM ? bal(a.id, prevM) : b;
     var delta = b - pb;
     var pct = pb ? (delta / Math.abs(pb) * 100) : 0;
     var up = delta >= 0;
     var sparkVals = last6.length ? last6.map(function(m){ return bal(a.id, m); }) : [b, b];
     return '<div class="kd-acc2"><div class="kd-acc2-ic" style="background:color-mix(in srgb,' + meta.c + ' 14%, transparent)"><i class="ti ' + meta.i + '" style="color:' + meta.c + '"></i></div>'
-      + '<div class="kd-acc2-main"><div class="kd-acc2-name">' + kdEsc(nm) + '</div><div class="kd-acc2-sub">' + meta.kind + '</div></div>'
+      + '<div class="kd-acc2-main"><div class="kd-acc2-name">' + kdEsc(nm) + '</div><div class="kd-acc2-sub">' + (noRate ? 'Not counted: add an exchange rate in Settings' : meta.kind) + '</div></div>'
       + '<div class="kd-acc2-spark">' + kdSparkReal(sparkVals, up) + '</div>'
       + '<div class="kd-acc2-r"><div class="kd-acc2-delta ' + (up ? 'up' : 'down') + '">' + (up ? '▲' : '▼') + ' ' + (delta < 0 ? '−' : '+') + fmtWhole(Math.abs(delta)).replace('−','') + '</div>'
       + '<div class="kd-acc2-bal">' + fmtWhole(b) + ' · ' + (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%</div></div></div>';
@@ -1416,24 +1020,7 @@ function kdRenderDashboard() {
 
 function ord(n) { return n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'); }
 
-// ── Shared helpers — exported for Snapshot page ─────────────────
-function getNetWorthSnapshot() {
-  const months  = ctAllMonths();
-  const lm      = months.length ? months[months.length - 1] : null;
-  const prevM   = months.length >= 2 ? months[months.length - 2] : null;
-  const bank    = lm ? ['offset', 'home', 'sav1', 'sav2'].reduce((s, a) => s + ((CT[a] || {})[lm] || 0), 0) : 0;
-  const supB    = SUPER.b ? (SUPER.b.balance || 0) : 0;
-  const supS    = SUPER.s ? (SUPER.s.balance || 0) : 0;
-  const equity  = Math.max(0, (MORTGAGE.homeValue || 0) - (MORTGAGE.balance || 0));
-  const eqV     = (typeof eqTotalEquitiesValue === 'function') ? eqTotalEquitiesValue() : 0;
-  const netWorth    = bank + supB + supS + equity + eqV;
-  const assets      = bank + supB + supS + (MORTGAGE.homeValue || 0) + eqV;
-  const liabilities = MORTGAGE.balance || 0;
-  const bankPrev    = prevM ? ['offset', 'home', 'sav1', 'sav2'].reduce((s, a) => s + ((CT[a] || {})[prevM] || 0), 0) : null;
-  const lastMonthNW = bankPrev !== null ? (bankPrev + supB + supS + equity + eqV) : null;
-  return { netWorth, assets, liabilities, lastMonthNetWorth: lastMonthNW };
-}
-
+// ── Shared helpers ──────────────────────────────────────────────
 function getMonthSummary(year, month) {
   const pfx  = year + '-' + String(month).padStart(2, '0');
   const txns = activeTX().filter(t => t.date && t.date.startsWith(pfx));

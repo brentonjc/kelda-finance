@@ -99,6 +99,7 @@ function unlock(){
   GOALS       = load(K.goals)        || [];
   CT          = load(K.ct)           || {};
   migrateGoalsV2(); // no-op unless storage still holds v1 goals
+  nwRetireSavedHistory(); // no-op once the old saved totals are backed up
   LRECURRING  = load(K.recurring)    || [];
   TRANSFERS   = load(K.transfers)    || [];
   EQUITIES    = load(K.equities)     || [];
@@ -113,6 +114,7 @@ function unlock(){
   // Monthly tracking grids
   SUPER_MONTHLY = load(K.superMonthly) || {};
   LIAB_MONTHLY  = load(K.liabMonthly)  || {};
+  nwAdoptOldPropertyTotals(); // no-op once done; needs LIABILITIES and LIAB_MONTHLY
   EQ_MONTHLY    = load(K.eqMonthly)    || {};
   // Hide login screen first — before anything that could throw
   document.getElementById('login-screen').classList.add('gone');

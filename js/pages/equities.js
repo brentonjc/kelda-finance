@@ -434,7 +434,6 @@ function eqRealisedGain(fy) {
 function eqCommit() {
     try { save(K.equities, EQUITIES); } catch(e) {}
     try{if(typeof nwRecordEqMonth==="function")nwRecordEqMonth(_nwCurrentMonth(),eqTotalEquitiesValue());}catch(e){}
-    try{if(typeof recordNetWorthSnapshot==="function")recordNetWorthSnapshot();}catch(e){}
     renderEquitiesPage();
     if (typeof renderAssets==='function') renderAssets();
 }
@@ -1366,7 +1365,6 @@ function deleteEquity(id) {
     EQUITIES = EQUITIES.filter(function(e){ return e.id!==id; });
     try { save(K.equities, EQUITIES); } catch(e) {}
     try{if(typeof nwRecordEqMonth==="function"&&typeof eqTotalEquitiesValue==="function")nwRecordEqMonth(_nwCurrentMonth(),eqTotalEquitiesValue());}catch(e){}
-    try{if(typeof recordNetWorthSnapshot==="function")recordNetWorthSnapshot();}catch(e){}
     renderEquitiesPage();
     if (typeof renderAssets==='function') renderAssets();
     toast('Holding removed');
@@ -1904,7 +1902,6 @@ function eqMonthSave() {
   save(K.eqMonthly, EQ_MONTHLY);
   try {
     if (typeof nwRecordEqMonth === 'function') nwRecordEqMonth(mo, val);
-    if (typeof recordNetWorthSnapshot === 'function') recordNetWorthSnapshot();
   } catch(e) {}
   renderEqMonthlyGrid();
   var inp = document.getElementById('eq-mo-val');
@@ -1922,8 +1919,8 @@ function eqMonthUpdate(mo, value) {
   }
   save(K.eqMonthly, EQ_MONTHLY);
   try {
-    if (!isNaN(v) && typeof nwRecordEqMonth === 'function') nwRecordEqMonth(mo, v);
-    if (typeof recordNetWorthSnapshot === 'function') recordNetWorthSnapshot();
+    if (!isNaN(v)) nwRecordEqMonth(mo, v);
+    else { var hist = load(K.eqHist) || {}; delete hist[mo]; save(K.eqHist, hist); }
   } catch(e) {}
 }
 
@@ -1934,7 +1931,6 @@ function eqMonthDel(mo) {
     var hist = load(K.eqHist) || {};
     delete hist[mo];
     save(K.eqHist, hist);
-    if (typeof recordNetWorthSnapshot === 'function') recordNetWorthSnapshot();
   } catch(e) {}
   renderEqMonthlyGrid();
 }

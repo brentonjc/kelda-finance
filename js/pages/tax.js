@@ -622,7 +622,7 @@ function taxInstDelPay(person, id) {
   inst.payments = inst.payments.filter(function(x) { return x !== pm; });
   _taxSaveInst(taxUi.fy, person, inst);
   toast(linked ? 'Payment unmatched' : 'Payment deleted', 2400, 'info');
-  _taxNwChanged();
+  _taxLiabCacheClear();
   renderTaxPage();
 }
 
@@ -636,7 +636,7 @@ function taxMatchPayment(person, q, txId) {
   if (!Array.isArray(inst.payments)) inst.payments = [];
   inst.payments.push({ id: Date.now(), date: t.date, amount: Math.round(Number(t.amount) * 100) / 100, q: parseInt(q, 10), txId: t.id });
   _taxSaveInst(taxUi.fy, person, inst);
-  _taxNwChanged();
+  _taxLiabCacheClear();
   var open = document.getElementById('tax-match-list');
   renderTaxPage();
   if (open) taxOpenMatch(person);
@@ -707,7 +707,7 @@ function taxSavePayment(person) {
   if (!Array.isArray(inst.payments)) inst.payments = [];
   inst.payments.push({ id: Date.now(), date: date, amount: Math.round(amt * 100) / 100, q: q });
   _taxSaveInst(taxUi.fy, person, inst);
-  _taxNwChanged();
+  _taxLiabCacheClear();
   renderTaxPage();
   taxCloseSheet();
   toast('Payment recorded', 2400, 'success');
@@ -1070,7 +1070,7 @@ function _taxRenderDetail(initial) {
 
 // Re-render the page behind the sheet and the sheet itself after a change
 function _taxDetailChanged() {
-  _taxNwChanged();
+  _taxLiabCacheClear();
   renderTaxPage();
   _taxRenderDetail(false);
 }
@@ -1988,7 +1988,7 @@ function taxSaveVest() {
   }
   save(K.taxess, all);
   _taxVestDraft = null;
-  _taxNwChanged();
+  _taxLiabCacheClear();
   renderTaxPage();
   taxCloseSheet();
   toast('Vest saved', 2400, 'success');
@@ -2001,7 +2001,7 @@ function taxDeleteVest() {
   all.vests = all.vests.filter(function(v) { return String(v.id) !== String(d.id); });
   save(K.taxess, all);
   _taxVestDraft = null;
-  _taxNwChanged();
+  _taxLiabCacheClear();
   renderTaxPage();
   taxCloseSheet();
   toast('Vest deleted', 2400, 'info');
@@ -2029,12 +2029,6 @@ var TAX_LIAB_STATUS = {
   assessed:  { text: 'Assessed',  cls: 'b-due' },
   paid:      { text: 'Paid',      cls: 'b-paid' }
 };
-
-// Re-record today's net worth snapshot after anything that changes the tax owed
-function _taxNwChanged() {
-  _taxLiabCacheClear();
-  try { if (typeof recordNetWorthSnapshot === 'function') recordNetWorthSnapshot(); } catch (e) {}
-}
 
 // A notice paid by a matched transaction (txId) takes its paid date from that transaction, as
 // instalment payments do; if the transaction is deleted, the last copy is kept.
@@ -2081,6 +2075,8 @@ function _taxDerivedRows(asOf) {
       if (!R || R.start > asOf) return;
       var ws = _taxWorksheet(p, fy, asOf);
       var assess = _taxAssessFor(p, fy);
+      // In net worth history, a notice doesn't count before it was issued
+      if (assess && asOf < taxToday() && taxIsDate(assess.date) && assess.date > asOf) assess = null;
       var acc = taxAccrual({
         fy: fy, asOf: asOf, payable: ws.ret.payable,
         returnFilled: ws.rec.statements.length > 0 || !!ws.rec.done.q1,
@@ -2181,7 +2177,7 @@ function taxToggleNetWorth() {
   var c = taxCfg();
   c.includeTaxInNetWorth = c.includeTaxInNetWorth === false;
   save(K.taxcfg, c);
-  _taxNwChanged();
+  _taxLiabCacheClear();
   taxRenderLiabilityGroup();
   var sw = document.getElementById('tax-nw-sw'); if (sw) sw.focus();
   toast(c.includeTaxInNetWorth ? 'Estimated tax counts in net worth' : 'Estimated tax left out of net worth', 2400, 'info');
@@ -2276,7 +2272,7 @@ function taxSaveAssess(person) {
   if (t && t.date === paid) rec.txId = t.id;
   all.push(rec);
   save(K.taxassess, all);
-  _taxNwChanged();
+  _taxLiabCacheClear();
   renderTaxPage();
   taxCloseSheet();
   toast('Notice of assessment saved', 2400, 'success');
@@ -2286,7 +2282,7 @@ function taxDeleteAssess(person) {
   var fy = taxUi.fy;
   if (!confirm('Delete the notice of assessment for FY ' + taxFyLabel(fy) + '? Kelda goes back to its estimate.')) return;
   save(K.taxassess, _taxAssessAll().filter(function(x) { return !(x.person === person && x.fy === fy); }));
-  _taxNwChanged();
+  _taxLiabCacheClear();
   renderTaxPage();
   taxCloseSheet();
   toast('Notice deleted', 2400, 'info');
@@ -2647,7 +2643,7 @@ function taxSetBeta(on) {
   c.betaEnabled = !!on;
   if (on) c.consentAt = taxToday();
   save(K.taxcfg, c);
-  _taxNwChanged();
+  _taxLiabCacheClear();
   taxCloseSheet();
   taxSyncNav();
   if (typeof renderSettings === 'function') renderSettings();

@@ -20,7 +20,6 @@ function superAcctTotal(pfx) {
 
 function superSaveAccts() {
   try { save(K.superAccts, SUPER_ACCTS); } catch(e) {}
-  try{if(typeof recordNetWorthSnapshot==='function')recordNetWorthSnapshot();}catch(e){}
 }
 
 // Auto-fill balance from account total when accounts exist
@@ -140,9 +139,10 @@ function superAddAcct(pfx) {
   if (!fund) { toast('Please enter a fund name'); return; }
   if (!SUPER_ACCTS[key]) SUPER_ACCTS[key] = [];
   var id = 'sa_' + Date.now().toString(36);
-  SUPER_ACCTS[key].push({ id: id, fund: fund, balance: bal, type: type });
+  var acct = { id: id, fund: fund, balance: bal, type: type };
+  SUPER_ACCTS[key].push(acct);
   superSaveAccts();
-  _superRecordMonthHistory(mo);
+  _superRecordMonth(key, id, mo, bal, 0);
   superHideAddForm(pfx);
   _superRefresh(pfx);
   toast('✅ Super account added — ' + fund);
@@ -152,7 +152,7 @@ function superDeleteAcct(pfx, id) {
   var key   = _superProfileKey(pfx);
   var accts = SUPER_ACCTS[key] || [];
   var a     = accts.find(function(x){ return x.id === id; });
-  if (!a || !confirm('Remove "' + a.fund + '" from super accounts?')) return;
+  if (!a || !confirm('Remove "' + a.fund + '" from super accounts?\n\nIt will also leave your net worth history. If you\'ve closed it, edit it and set the balance to 0 instead.')) return;
   SUPER_ACCTS[key] = accts.filter(function(x){ return x.id !== id; });
   superSaveAccts();
   _superRefresh(pfx);
@@ -183,24 +183,43 @@ function superSaveEdit(pfx, id) {
   var key  = _superProfileKey(pfx);
   var a    = (SUPER_ACCTS[key] || []).find(function(x){ return x.id === id; });
   if (!a) return;
+  var oldBalance = a.balance;
   a.fund    = (document.getElementById('super-edit-fund-' + pfx + '-' + id) || {}).value.trim() || a.fund;
   a.balance = parseFloat((document.getElementById('super-edit-bal-' + pfx + '-' + id) || {}).value) || 0;
   a.type    = (document.getElementById('super-edit-type-' + pfx + '-' + id) || {}).value || a.type;
   var mo    = (document.getElementById('super-edit-mo-' + pfx + '-' + id) || {}).value || _nwCurrentMonth();
   superSaveAccts();
-  _superRecordMonthHistory(mo);
+  _superRecordMonth(key, id, mo, a.balance, oldBalance);
   _superRefresh(pfx);
   toast('✅ Updated — ' + a.fund);
 }
 
-// Record the total super balance for both profiles into monthly history
-function _superRecordMonthHistory(mo) {
-  try {
-    if (typeof nwRecordSuperMonth !== 'function') return;
-    var bTotal = (SUPER_ACCTS.brenton || []).reduce(function(s,a){ return s+(parseFloat(a.balance)||0); }, 0);
-    var sTotal = (SUPER_ACCTS.shelley || []).reduce(function(s,a){ return s+(parseFloat(a.balance)||0); }, 0);
-    nwRecordSuperMonth(mo, bTotal, sTotal);
-  } catch(e) {}
+// Keep an account's balance for a month (net worth history). The old balance is only needed
+// when nothing earlier is recorded, including the single totals kept for that person.
+function _superRecordMonth(person, acctId, mo, balance, oldBalance) {
+  var had = Object.keys(_nwSuperHist(person, load(K.superHist) || {}).single).some(function(m) { return m < mo; });
+  nwRecordPoint(SUPER_MONTHLY, acctId, mo, balance, had ? 0 : oldBalance, null);
+  save(K.superMonthly, SUPER_MONTHLY);
+}
+
+// Records a month from the grid. The month we're in is also the account's current balance.
+function _superMonthlySet(acctId, mo, balance) {
+  ['b', 's'].forEach(function(pfx) {
+    var a = (SUPER_ACCTS[_superProfileKey(pfx)] || []).find(function(x) { return x.id === acctId; });
+    if (!a) return;
+    _superRecordMonth(_superProfileKey(pfx), acctId, mo, balance, a.balance);
+    if (mo !== _nwCurrentMonth()) return;
+    a.balance = balance;
+    superSaveAccts();
+    _superRefresh(pfx);
+  });
+}
+
+// The single balance field, for someone with no accounts listed
+function superRecordSingle(person, oldBalance) {
+  var now = nwSuperPerson(person);
+  if (_nwSuperAccts(person).length || now === oldBalance) return;
+  _superRecordMonth(person, nwSuperSingleId(person), _nwCurrentMonth(), now, oldBalance);
 }
 
 function _superRefresh(pfx) {
@@ -227,33 +246,11 @@ function _superMonthlyMonthOpts(sel) {
   return o;
 }
 
-function _superMonthlyUpdateNW(mo) {
-  try {
-    if (typeof nwRecordSuperMonth !== 'function') return;
-    var bTotal = 0, sTotal = 0;
-    var bAccts = SUPER_ACCTS.brenton || [];
-    var sAccts = SUPER_ACCTS.shelley || [];
-    bAccts.forEach(function(a) {
-      var hist = SUPER_MONTHLY[a.id] || {};
-      bTotal += hist[mo] !== undefined ? hist[mo] : (parseFloat(a.balance) || 0);
-    });
-    sAccts.forEach(function(a) {
-      var hist = SUPER_MONTHLY[a.id] || {};
-      sTotal += hist[mo] !== undefined ? hist[mo] : (parseFloat(a.balance) || 0);
-    });
-    nwRecordSuperMonth(mo, bTotal, sTotal);
-    if (typeof recordNetWorthSnapshot === 'function') recordNetWorthSnapshot();
-  } catch(e) {}
-}
-
 function superMonthSave(acctId) {
   var mo  = (document.getElementById('super-mo-inp-' + acctId) || {}).value;
   var bal = parseFloat((document.getElementById('super-mo-bal-' + acctId) || {}).value);
   if (!mo || isNaN(bal)) { toast('⚠️ Select month and enter balance'); return; }
-  if (!SUPER_MONTHLY[acctId]) SUPER_MONTHLY[acctId] = {};
-  SUPER_MONTHLY[acctId][mo] = bal;
-  save(K.superMonthly, SUPER_MONTHLY);
-  _superMonthlyUpdateNW(mo);
+  _superMonthlySet(acctId, mo, bal);
   renderSuperMonthlyGrid();
   var balInp = document.getElementById('super-mo-bal-' + acctId);
   if (balInp) balInp.value = '';
@@ -262,20 +259,14 @@ function superMonthSave(acctId) {
 
 function superMonthUpdate(acctId, mo, value) {
   var v = parseFloat(value);
-  if (!SUPER_MONTHLY[acctId]) SUPER_MONTHLY[acctId] = {};
-  if (!isNaN(v)) {
-    SUPER_MONTHLY[acctId][mo] = v;
-  } else {
-    delete SUPER_MONTHLY[acctId][mo];
-  }
+  if (!isNaN(v)) { _superMonthlySet(acctId, mo, v); return; }
+  if (SUPER_MONTHLY[acctId]) delete SUPER_MONTHLY[acctId][mo];
   save(K.superMonthly, SUPER_MONTHLY);
-  _superMonthlyUpdateNW(mo);
 }
 
 function superMonthDel(acctId, mo) {
   if (SUPER_MONTHLY[acctId]) delete SUPER_MONTHLY[acctId][mo];
   save(K.superMonthly, SUPER_MONTHLY);
-  _superMonthlyUpdateNW(mo);
   renderSuperMonthlyGrid();
 }
 

@@ -191,7 +191,7 @@ function bcSync() {
           bcCC.push({name:l.lender||'Credit Card', limit:parseFloat(l.creditLimit)||parseFloat(l.balance)||0});
         } else if(type==='hecs'){
           if(!bcST['bc_hecs']) bcST['bc_hecs']=Math.round(parseFloat(l.balance)||0);
-        } else if(type){
+        } else if(type && parseFloat(l.balance)>0){
           bcLoans.push({name:l.lender||'Loan', balance:parseFloat(l.balance)||0, repayment:Math.round(parseFloat(l.payment)||0)});
         }
       });

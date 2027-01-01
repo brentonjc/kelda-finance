@@ -91,19 +91,32 @@ function mortgageDeleteProp(idx) {
   var props = _mortgageEnsureProps();
   if (props.length <= 1) { toast('Cannot delete the only property'); return; }
   var p = props[idx];
-  if (!window.confirm('Delete "' + p.name + '"?\n\nAll data for this property will be removed.')) return;
+  if (!window.confirm('Delete "' + p.name + '"?\n\nAll data for this property will be removed, including from your net worth history.')) return;
+  // The first property's loan has a fixed id, so recorded balances have to move with their property
+  var loans = props.map(function(x) { var id = liabMortgageId(x), pts = LIAB_MONTHLY[id]; delete LIAB_MONTHLY[id]; return pts; });
   props.splice(idx, 1);
+  loans.splice(idx, 1);
+  props.forEach(function(x, i) { if (loans[i]) LIAB_MONTHLY[liabMortgageId(x)] = loans[i]; });
+  save(K.liabMonthly, LIAB_MONTHLY);
+  var values = load(K.propMonthly) || {};
+  delete values[nwPropKey(p)];
+  save(K.propMonthly, values);
+  delete _mortgageUnsaved[nwPropKey(p)];
   if (_mortgagePropIdx >= props.length) _mortgagePropIdx = props.length - 1;
   try { save(K.mortgage, MORTGAGE); } catch(e) {}
   renderMortgage();
   mortgageRenderTabs();
 }
 
+// What a property was worth and owed before edits that aren't saved yet, by property
+var _mortgageUnsaved = {};
+
 // Save current form state to the active property object (before switching tabs)
 function _mortgageSaveActive() {
   var props = _mortgageEnsureProps();
   if (!props[_mortgagePropIdx]) return;
   var p = props[_mortgagePropIdx];
+  var before = { homeValue: p.homeValue, balance: p.balance };
   var g = function(id) { var e = document.getElementById(id); return e ? e.value : ''; };
   p.balance       = parseFloat(g('m-balance'))        || p.balance;
   p.original      = parseFloat(g('m-original'))       || p.original;
@@ -119,6 +132,9 @@ function _mortgageSaveActive() {
   if (linkedEl) {
     var val = linkedEl.value;
     p.linkedLiabilityId = (val && val !== '__none__') ? val : null;
+  }
+  if ((p.homeValue !== before.homeValue || p.balance !== before.balance) && !_mortgageUnsaved[nwPropKey(p)]) {
+    _mortgageUnsaved[nwPropKey(p)] = before;
   }
 }
 
@@ -199,9 +215,6 @@ function mortgageLiabilityLinkBanner() {
 function _mortgageSyncLinkedLiabilities() {
   var props = _mortgageEnsureProps();
   var liabChanged = false;
-  var curMo = (typeof _nwCurrentMonth === 'function') ? _nwCurrentMonth() : new Date().toISOString().slice(0, 7);
-  var vmEl = document.getElementById('m-valuation-month');
-  var recordMo = (vmEl && vmEl.value) ? vmEl.value : curMo;
 
   props.forEach(function(p) {
     if (!p.linkedLiabilityId) return;
@@ -216,17 +229,27 @@ function _mortgageSyncLinkedLiabilities() {
     liab.rate    = Number(p.rate)    || liab.rate;
     if (p.years && !liab.termMonths) liab.termMonths = (Number(p.years) || 0) * 12;
     liabChanged = true;
-
-    // Also record in LIAB_MONTHLY for the save month
-    if (typeof LIAB_MONTHLY !== 'undefined') {
-      if (!LIAB_MONTHLY[liab.id]) LIAB_MONTHLY[liab.id] = {};
-      LIAB_MONTHLY[liab.id][recordMo] = Number(p.balance) || 0;
-      try { save(K.liabMonthly, LIAB_MONTHLY); } catch(e) {}
-    }
   });
 
   if (liabChanged) {
     try { save(K.liabilities, LIABILITIES); } catch(e) {}
+  }
+}
+
+// Saves a property's value and loan balance for a month. 0 means "not entered", so it isn't
+// recorded as a value. A linked loan's balance is recorded with its liability above.
+function _mortgageRecordMonth(p, mo, before) {
+  var start = _nwPropStart(p);
+  if (p.homeValue > 0) {
+    var pm = load(K.propMonthly) || {};
+    nwRecordPoint(pm, nwPropKey(p), mo, p.homeValue, before.homeValue, start);
+    save(K.propMonthly, pm);
+  }
+  var loan = liabAllMortgages().find(function(m) { return m.prop === p; });
+  var loanId = p.linkedLiabilityId || (loan && loan.id) || (before.balance > 0 ? liabMortgageId(p) : null);
+  if (loanId) {
+    nwRecordPoint(LIAB_MONTHLY, loanId, mo, p.balance, before.balance, start);
+    save(K.liabMonthly, LIAB_MONTHLY);
   }
 }
 
@@ -269,6 +292,7 @@ function saveMortgage(){
   }
   // Write to the active property
   var p = props[_mortgagePropIdx] || props[0];
+  var before = _mortgageUnsaved[nwPropKey(p)] || { homeValue: p.homeValue, balance: p.balance };
   p.balance       = parseFloat(document.getElementById('m-balance').value)||0;
   p.original      = parseFloat(document.getElementById('m-original').value)||0;
   p.rate          = parseFloat(document.getElementById('m-rate').value)||0;
@@ -320,17 +344,16 @@ function saveMortgage(){
   try { save(K.mortgage, MORTGAGE); } catch(e) {}
   // Sync balance to linked liability (and record monthly entry)
   _mortgageSyncLinkedLiabilities();
-  // Record property value + mortgage balance in monthly history
-  try {
-    var mo = (document.getElementById('m-valuation-month') || {}).value || _nwCurrentMonth();
-    var totalHV = 0, totalBal = 0;
-    _mortgageEnsureProps().forEach(function(pr){ totalHV += Number(pr.homeValue)||0; totalBal += Number(pr.balance)||0; });
-    if(typeof nwRecordMortgageMonth==='function') nwRecordMortgageMonth(mo, totalHV, totalBal);
-  } catch(e) {}
+  // Keep this property's value and loan balance for the valuation month (net worth history)
+  _mortgageRecordMonth(p, (document.getElementById('m-valuation-month') || {}).value || _nwCurrentMonth(), before);
+  // Edits made on other tabs are saved with it
+  props.forEach(function(x) {
+    if (x !== p && _mortgageUnsaved[nwPropKey(x)]) _mortgageRecordMonth(x, _nwCurrentMonth(), _mortgageUnsaved[nwPropKey(x)]);
+  });
+  _mortgageUnsaved = {};
   renderMortgage();
   renderPaydownChart();
   renderRateSensitivity();
-  try{if(typeof recordNetWorthSnapshot==='function')recordNetWorthSnapshot();}catch(e){}
   var linkMsg = p.linkedLiabilityId ? ' · balance synced to Liabilities' : '';
   toast('✅ Saved'+(ctOff>0&&typedOffset===0?' · offset synced from Cash Tracker':'')+linkMsg);
 }

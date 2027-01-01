@@ -24,9 +24,13 @@ const K={
   // Per-component monthly histories — power the Net Worth breakdown table
   superHist:    'cff_super_history',    // { 'YYYY-MM': { brenton, shelley } }
   mortgageHist: 'cff_mortgage_history', // { 'YYYY-MM': { homeValue, balance } }
+  mortgageHistBackup: 'cff_mortgage_history_backup', // the copy kept of it (see nwAdoptOldPropertyTotals)
   eqHist:       'cff_eq_history',       // { 'YYYY-MM': totalValue }
   liabHist:     'cff_liab_history',     // { 'YYYY-MM': totalBalance }
+  nwHistOld:    'cff_networth_history', // saved daily totals, no longer used (see nwRetireSavedHistory)
+  nwHistBackup: 'cff_networth_history_backup', // { retired, entries } the copy kept of them
   // Monthly closing balance grids (Cash Tracker-style per component)
+  propMonthly:  'cff_prop_monthly',     // { propertyId: { 'YYYY-MM': homeValue } }
   superMonthly: 'cff_super_monthly',    // { accountId: { 'YYYY-MM': balance } }
   liabMonthly:  'cff_liab_monthly',     // { liabilityId: { 'YYYY-MM': balance } }
   eqMonthly:    'cff_eq_monthly',       // { 'YYYY-MM': { closing } }

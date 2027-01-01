@@ -694,7 +694,7 @@ function bsCommit(syncBalances, balancesOnly) {
   var t = c.target || {};
   var snap = bsSnapshot();
   var batchId = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  var count = 0, months = [];
+  var count = 0;
   try {
     if (!balancesOnly) count = csvCommitRows({ account: c.acctId, batch: batchId });
     if (syncBalances) {
@@ -710,7 +710,6 @@ function bsCommit(syncBalances, balancesOnly) {
         balancesOnly: !!balancesOnly, at: new Date().toISOString()
       });
       if (store.log.length > BS_LOG_CAP) store.log = store.log.slice(0, BS_LOG_CAP);
-      r.ctWrites.forEach(function(w) { months.push(w.month); });
 
       if (t.liab) {
         // Liability months hold the amount owed; the store remembers which file date each came from.
@@ -723,9 +722,6 @@ function bsCommit(syncBalances, balancesOnly) {
         if (!saveChecked(K.balanceSync, store)) throw new Error('Could not save balance sync');
         if (!saveChecked(K.liabMonthly, LIAB_MONTHLY)) throw new Error('Could not save liability balances');
         if (c.card && c.card.apply) bsSetLiabBalance(t.id, c.card.newOwedCents / 100, ch.to);
-        if (typeof nwRecordLiabMonth === 'function' && typeof _liabMonthlyTotalForMonth === 'function') {
-          months.forEach(function(mo) { nwRecordLiabMonth(mo, _liabMonthlyTotalForMonth(mo)); });
-        }
       } else {
         if (!saveChecked(K.balanceSync, store)) throw new Error('Could not save balance sync');
         if (!CT[c.acctId]) CT[c.acctId] = {};
@@ -736,7 +732,6 @@ function bsCommit(syncBalances, balancesOnly) {
         });
         if (!saveChecked(K.ct, CT) || !saveChecked(K.ctdates, CT_DATES)) throw new Error('Could not save Cash Tracker');
       }
-      if (typeof nwRefreshMonths === 'function') nwRefreshMonths(months);
     }
   } catch (e) {
     console.warn('Balance sync import failed', e);
@@ -779,8 +774,8 @@ function bsSnapshot() {
   return {
     tx: JSON.stringify(TX), ct: JSON.stringify(CT), ctDates: JSON.stringify(CT_DATES),
     liab: JSON.stringify(LIABILITIES), liabMonthly: JSON.stringify(LIAB_MONTHLY), mortgage: JSON.stringify(MORTGAGE),
-    bs: JSON.stringify(load(K.balanceSync)), nw: JSON.stringify(load('cff_networth_history')),
-    liabHist: JSON.stringify(load(K.liabHist)), lastImport: JSON.stringify(load(K.lastCsvImport))
+    bs: JSON.stringify(load(K.balanceSync)),
+    lastImport: JSON.stringify(load(K.lastCsvImport))
   };
 }
 function bsRestore(s) {
@@ -789,8 +784,6 @@ function bsRestore(s) {
   save(K.tx, TX); save(K.ct, CT); save(K.ctdates, CT_DATES);
   save(K.liabilities, LIABILITIES); save(K.liabMonthly, LIAB_MONTHLY); save(K.mortgage, MORTGAGE);
   save(K.balanceSync, JSON.parse(s.bs));
-  save('cff_networth_history', JSON.parse(s.nw));
-  save(K.liabHist, JSON.parse(s.liabHist));
   save(K.lastCsvImport, JSON.parse(s.lastImport));
 }
 
