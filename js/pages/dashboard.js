@@ -529,31 +529,50 @@ function dbBudgetActuals(prefix) {
   return { rows: rows, budgeted: budgeted, spent: spent, left: budgeted - spent };
 }
 
+// Category name under a budget bar: whole words while they fit in about 10 characters,
+// so "Childcare" and "Holidays" read in full and long names end with an ellipsis.
+function kdBudgetLabel(name) {
+  name = String(name || '').trim();
+  if (name.length <= 10) return name;
+  var out = '';
+  name.split(/\s+/).some(function(w) {
+    var next = out ? out + ' ' + w : w;
+    if (next.length > 10) return true;
+    out = next; return false;
+  });
+  return (out || name.slice(0, 9)) + '…';
+}
+
 function kdBudgetChart(rows) {
   rows = rows.slice().sort(function(a,b){ return b.cap - a.cap; }).slice(0, 6);
   if (!rows.length) return '<div class="kd-empty">No budgets set yet.</div>';
   var scale = 1;
   rows.forEach(function(r){ scale = Math.max(scale, r.cap, r.spent); });
-  var baseY = 110, maxH = 100, bw = 34, step = 48, x0 = 10;
-  var svg = '<svg width="100%" height="100%" viewBox="0 0 300 140" preserveAspectRatio="xMidYMid meet" role="img">'
+  // Every bar shares one scale, so an over-budget bar is as tall as what was spent and the
+  // limit shows as a line across it. Over uses the danger colour, never the theme's primary.
+  var baseY = 110, maxH = 92, bw = 34, step = 48, x0 = 10;
+  var svg = '<svg width="100%" height="100%" viewBox="0 0 300 140" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Spending against each budget">'
     + '<line x1="0" y1="110" x2="300" y2="110" stroke="rgba(255,255,255,0.06)" stroke-width="0.5"/>'
     + '<line x1="0" y1="80" x2="300" y2="80" stroke="rgba(255,255,255,0.04)" stroke-width="0.5"/>'
     + '<line x1="0" y1="50" x2="300" y2="50" stroke="rgba(255,255,255,0.04)" stroke-width="0.5"/>';
   rows.forEach(function(r, i) {
     var x = x0 + step * i;
-    var label = kdEsc((r.name || '').split(' ')[0].slice(0, 6));
+    var label = kdEsc(kdBudgetLabel(r.name));
     var pct = r.cap ? (r.spent / r.cap) : 0;
-    if (r.spent > r.cap && r.cap > 0) {
-      svg += '<rect x="' + x + '" y="10" width="' + bw + '" height="100" rx="3" fill="var(--pink)"/>'
-        + '<text x="' + (x + bw/2) + '" y="6" text-anchor="middle" fill="var(--pink)" font-family="DM Mono,monospace" font-size="7">over</text>';
-    } else {
-      var capH = Math.min(maxH, (r.cap / scale) * maxH);
-      var spendH = Math.min(maxH, (r.spent / scale) * maxH);
-      var color = pct >= 1 ? 'var(--pink)' : pct >= 0.8 ? '#f48cb2' : 'var(--green)';
-      svg += '<rect x="' + x + '" y="' + (baseY - capH) + '" width="' + bw + '" height="' + capH + '" rx="3" fill="rgba(0,200,150,0.16)"/>'
-        + '<rect x="' + x + '" y="' + (baseY - spendH) + '" width="' + bw + '" height="' + spendH + '" rx="3" fill="' + color + '"/>';
+    var over = r.cap > 0 && r.spent > r.cap;
+    var capH = Math.min(maxH, (r.cap / scale) * maxH);
+    var spendH = Math.min(maxH, (r.spent / scale) * maxH);
+    var color = over ? 'var(--red)' : pct >= 0.8 ? 'var(--amber)' : 'var(--green)';
+    var tip = kdEsc(r.name || '') + ': ' + fmtWhole(r.spent) + ' of ' + fmtWhole(r.cap)
+      + (over ? ' (' + fmtWhole(r.spent - r.cap) + ' over)' : '');
+    svg += '<g><title>' + tip + '</title>'
+      + '<rect x="' + x + '" y="' + (baseY - capH) + '" width="' + bw + '" height="' + capH + '" rx="3" fill="rgba(0,200,150,0.16)"/>'
+      + '<rect x="' + x + '" y="' + (baseY - spendH) + '" width="' + bw + '" height="' + spendH + '" rx="3" fill="' + color + '"/>';
+    if (over) {
+      svg += '<line x1="' + (x - 2) + '" y1="' + (baseY - capH) + '" x2="' + (x + bw + 2) + '" y2="' + (baseY - capH) + '" stroke="var(--text)" stroke-width="1.2"/>'
+        + '<text x="' + (x + bw/2) + '" y="' + Math.max(8, baseY - spendH - 4) + '" text-anchor="middle" fill="var(--red)" font-family="DM Mono,monospace" font-size="7">+' + kdEsc(kdShort(r.spent - r.cap)) + '</text>';
     }
-    svg += '<text x="' + (x + bw/2) + '" y="127" text-anchor="middle" fill="#6278A0" font-family="DM Sans,sans-serif" font-size="7.5">' + label + '</text>';
+    svg += '<text x="' + (x + bw/2) + '" y="127" text-anchor="middle" fill="#6278A0" font-family="DM Sans,sans-serif" font-size="7.5">' + label + '</text></g>';
   });
   return svg + '</svg>';
 }
@@ -705,7 +724,7 @@ function kdPeriodRange(period) {
   var lmPfx  = lmDate.getFullYear() + '-' + String(lmDate.getMonth()+1).padStart(2, '0');
   var lastDay = new Date(lmDate.getFullYear(), lmDate.getMonth()+1, 0).getDate();
   return {
-    start: lmPfx + '-01', end: lmPfx + '-' + String(lastDay).padStart(2,'0'), label: 'Last month', deltaSuffix: 'this month',
+    start: lmPfx + '-01', end: lmPfx + '-' + String(lastDay).padStart(2,'0'), label: 'Last month', deltaSuffix: 'last month',
     months: [lmPfx]
   };
 }
@@ -721,6 +740,24 @@ function kdPeriodCashflow(range) {
     else if (t.type === 'expense') exp += Number(t.amount) || 0;
   });
   return { income: inc, expenses: exp, surplus: inc - exp };
+}
+
+// Change in net worth over the period, from the same month-by-month history as the Assets
+// tab: the end of the period (or today, for a period that runs to now) against the end of
+// the month before it starts. null when either end has no known net worth, so the tile
+// never shows income minus spending in its place.
+function kdNetWorthChange(range) {
+  if (!range || !range.months || !range.months.length || typeof nwMonthly !== 'function') return null;
+  var byMonth = {};
+  (nwMonthly() || []).forEach(function(e) { if (e && e.month) byMonth[e.month] = e; });
+  var first = range.months[0], last = range.months[range.months.length - 1];
+  var y = +first.slice(0, 4), m = +first.slice(5, 7) - 1;
+  if (m === 0) { m = 12; y--; }
+  var before = byMonth[y + '-' + String(m).padStart(2, '0')];
+  var curMo = (typeof _nwCurrentMonth === 'function') ? _nwCurrentMonth() : '';
+  var end = (last >= curMo && typeof computeCurrentNetWorth === 'function') ? computeCurrentNetWorth() : byMonth[last];
+  if (!before || !end || before.netWorth == null || end.netWorth == null) return null;
+  return end.netWorth - before.netWorth;
 }
 
 // Budget vs actual summed across every month in the period (budgets are monthly caps)
@@ -751,6 +788,11 @@ function kdNewsCardHtml() {
   var tax = (typeof taxDashboardCardHtml === 'function') ? taxDashboardCardHtml() : '';
   if (tax) return tax;
   return (typeof whatsNewCardHtml === 'function') ? whatsNewCardHtml() : '';
+}
+
+function kdNwDeltaText(change, range) {
+  if (change == null) return 'No net worth history for ' + range.label.toLowerCase() + ' yet';
+  return (change >= 0 ? '↑ ' : '↓ ') + fmtWhole(Math.abs(change)) + ' ' + range.deltaSuffix;
 }
 
 function kdRenderDashboard() {
@@ -792,6 +834,7 @@ function kdRenderDashboard() {
     : { bank: cash, super_: 0, property: 0, equities: 0, liabilities: 0, netWorth: cash };
 
   var kfAssets = kdGetJSON('kf_assets', []);
+  var nwChange = kdNetWorthChange(range);
 
   // ── TILE 1 — Net worth / Total balance ──
   // nw (computeCurrentNetWorth) is the single source of truth shared with the Assets tab,
@@ -804,7 +847,7 @@ function kdRenderDashboard() {
     if (!mHome && nw.property) mHome = nw.property;
     var equity = Math.max(0, mHome - mBal);
     nwTitle = 'Net worth'; nwBig = fmtWhole(nw.netWorth);
-    nwDelta = (periodCF.surplus >= 0 ? '↑ ' : '↓ ') + fmtWhole(Math.abs(periodCF.surplus)) + ' ' + range.deltaSuffix;
+    nwDelta = kdNwDeltaText(nwChange, range);
     segs = [{ label: 'Cash', value: Math.max(nw.bank, 0), color: 'var(--pink)' }];
     if (nw.super_ > 0) segs.push({ label: 'Super', value: nw.super_, color: 'var(--purple)' });
     segs.push({ label: 'Home equity', value: equity, color: 'var(--green)' });
@@ -829,7 +872,7 @@ function kdRenderDashboard() {
       if (nw.equities > 0) segs.push({ label: 'Investments', value: nw.equities, color: 'var(--amber)' });
     }
     nwTitle = 'Net worth'; nwBig = fmtWhole(nw.netWorth);
-    nwDelta = (periodCF.surplus >= 0 ? '↑ ' : '↓ ') + fmtWhole(Math.abs(periodCF.surplus)) + ' ' + range.deltaSuffix;
+    nwDelta = kdNwDeltaText(nwChange, range);
   } else {
     nwTitle = 'Total balance'; nwBig = fmtWhole(cash);
     var d = cash - prevCash;
@@ -838,6 +881,10 @@ function kdRenderDashboard() {
       .map(function(a, i){ return { label: (typeof ctLabel === 'function' ? ctLabel(a) : a.id), value: bal(a.id, lm), color: kdCycle[i % kdCycle.length] }; });
     if (!segs.length) segs = [{ label: 'Cash', value: 1, color: 'var(--pink)' }];
   }
+  // Net worth profiles tone the line by the real change; the cash-only profile by its cash move
+  var nwDeltaTone = (nwTitle === 'Net worth')
+    ? (nwChange == null ? 'tone-muted' : nwChange < 0 ? 'tone-amber' : 'tone-green')
+    : (cash - prevCash < 0 ? 'tone-amber' : 'tone-green');
   var segTotal = segs.reduce(function(s, y){ return s + Math.max(y.value, 0); }, 0) || 1;
   // Label the estimated tax net worth already subtracts (Tax (Beta)), so it never reads as measured
   var nwTaxNote = (nwTitle === 'Net worth' && nw.tax > 0)
@@ -849,7 +896,7 @@ function kdRenderDashboard() {
   var tileNW = '<div class="kdt">'
     + '<div class="kdt-hd"><div class="kdt-ttl"><i class="ti ti-chart-pie"></i> ' + nwTitle + '</div><button class="kdt-act" onclick="go(\'assets\')">Details</button></div>'
     + '<div class="kd-nw-big">' + nwBig + '</div>'
-    + '<div class="kd-nw-delta ' + (periodCF.surplus < 0 ? 'tone-amber' : 'tone-green') + '">' + nwDelta + '</div>'
+    + '<div class="kd-nw-delta ' + nwDeltaTone + '">' + nwDelta + '</div>'
     + nwTaxNote
     + '<div class="kd-sep"></div>'
     + '<div class="kd-cflbl">' + kdEsc(range.label) + ' cashflow</div>'
@@ -915,7 +962,12 @@ function kdRenderDashboard() {
   var tileGoals = '<div class="kdt"><div class="kdt-hd"><div class="kdt-ttl"><i class="ti ti-pig-money"></i> Savings goals</div><button class="kdt-act" onclick="go(\'goals\')">+ Add</button></div>' + goalsInner + '</div>';
 
   // ── TILE 5 — Bills (confirmed, no payment tracking) ──
-  var bills = (typeof BILLS !== 'undefined' && BILLS) ? BILLS.filter(function(b){ return b.status === 'confirmed'; }) : [];
+  // Bills that may have ended (no charge for over twice their usual gap) aren't due, so they
+  // stay out of the totals and the list, and are counted in a line of their own.
+  var ended = (typeof blMayHaveEnded === 'function') ? blMayHaveEnded : function(){ return false; };
+  var confirmedBills = (typeof BILLS !== 'undefined' && BILLS) ? BILLS.filter(function(b){ return b.status === 'confirmed'; }) : [];
+  var bills = confirmedBills.filter(function(b){ return !ended(b); });
+  var endedCount = confirmedBills.length - bills.length;
   var todayStr = today();
   var monthPfx = todayStr.slice(0, 7);
   function billDateLabel(b) {
@@ -926,19 +978,21 @@ function kdRenderDashboard() {
     if (diff < 0) return lbl + ' · ' + Math.abs(diff) + 'd overdue';
     return lbl + ' · ' + diff + ' days';
   }
-  var overdue = bills.filter(function(b){ return b.nextDueDate < todayStr; });
+  var next30 = bills.filter(function(b){ return b.nextDueDate >= todayStr && _dbDaysDiff(b.nextDueDate) <= 30; });
   var dueSoon = bills.filter(function(b){ return b.nextDueDate >= todayStr && _dbDaysDiff(b.nextDueDate) <= 7; });
   var dueThisMonth = bills.filter(function(b){ return (b.nextDueDate||'').slice(0,7) === monthPfx; });
   function billSum(arr){ return arr.reduce(function(s,b){ return s + (Number(b.amount)||0); }, 0); }
-  var upcoming = bills.slice().sort(function(a,b){ return (a.nextDueDate||'') < (b.nextDueDate||'') ? -1 : 1; }).slice(0, 3);
+  var upcoming = bills.filter(function(b){ return (b.nextDueDate || '') >= todayStr; })
+    .sort(function(a,b){ return (a.nextDueDate||'') < (b.nextDueDate||'') ? -1 : 1; }).slice(0, 3);
   var billRows = bills.length ? upcoming.map(function(b) {
     return '<div class="kd-bill kd-bill--link" onclick="go(\'bills\')"><div class="kd-bill-ic kd-bill-ic--pink"><i class="ti ti-calendar-event"></i></div>'
       + '<div><div class="kd-bill-name">' + kdEsc(b.displayName || 'Bill') + '</div><div class="kd-bill-due tone-pink-soft">' + billDateLabel(b) + '</div></div>'
       + '<div class="kd-bill-r"><div class="kd-bill-amt">' + fmtWhole(b.amount) + '</div></div></div>';
   }).join('') : '<div class="kd-empty">No bills tracked yet — <span class="kd-empty-link" onclick="go(\'bills\')">add one →</span></div>';
+  if (endedCount) billRows += '<div class="kd-empty">' + endedCount + (endedCount === 1 ? ' bill' : ' bills') + ' may have ended — <span class="kd-empty-link" onclick="go(\'bills\')">review →</span></div>';
   var dueSoonPill = dueSoon.length ? '<span class="kd-pillbadge">' + dueSoon.length + ' due soon</span>' : '';
-  var tileBills = '<div class="kdt"><div class="kdt-hd"><div class="kdt-ttl"><i class="ti ti-calendar-event"></i> Bills · this month</div><div class="kdt-hd-r kdt-hd-r--tight">' + dueSoonPill + '<button class="kdt-act" onclick="go(\'bills\')">View</button></div></div>'
-    + '<div class="kd-bchips"><div class="kd-bchip"><div class="kd-bchip-l">Overdue</div><div class="kd-bchip-v ' + (overdue.length ? 'tone-amber' : 'tone-faint') + '">' + fmtWhole(billSum(overdue)) + '</div></div>'
+  var tileBills = '<div class="kdt"><div class="kdt-hd"><div class="kdt-ttl"><i class="ti ti-calendar-event"></i> Upcoming bills</div><div class="kdt-hd-r kdt-hd-r--tight">' + dueSoonPill + '<button class="kdt-act" onclick="go(\'bills\')">View</button></div></div>'
+    + '<div class="kd-bchips"><div class="kd-bchip"><div class="kd-bchip-l">Next 30 days</div><div class="kd-bchip-v tone-text">' + fmtWhole(billSum(next30)) + '</div></div>'
     + '<div class="kd-bchip"><div class="kd-bchip-l">Due soon</div><div class="kd-bchip-v tone-pink-soft">' + fmtWhole(billSum(dueSoon)) + '</div></div>'
     + '<div class="kd-bchip"><div class="kd-bchip-l">This month</div><div class="kd-bchip-v tone-green">' + fmtWhole(billSum(dueThisMonth)) + '</div></div></div>'
     + billRows + '</div>';
