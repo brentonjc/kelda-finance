@@ -15,10 +15,15 @@ const ROOT = path.join(__dirname, '..');
 
 // Load storage.js (for esc), goals-calc.js and goals.js as classic scripts sharing one
 // global scope. CT, GOALS and TX normally come from data.js; ctAllMonths from cash.js.
+// Today is fixed at 18 Oct 2026, so the dated transactions below stay recent.
 function loadGoals({ goals = [], ct = {}, tx = [] } = {}) {
   const els = {};
+  class FixedDate extends Date {
+    constructor(...a) { if (a.length) super(...a); else super(2026, 9, 18, 12); }
+    static now() { return new FixedDate().getTime(); }
+  }
   const ctx = {
-    console: { log() {}, warn() {} },
+    console: { log() {}, warn() {} }, Date: FixedDate,
     localStorage: { getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 },
     document: {
       getElementById: (id) => els[id] || null,
@@ -105,9 +110,9 @@ test('projection uses real savings and asks for a contribution when there is non
   // no savings at all → no finish date
   let { ctx, goals } = loadGoals({ goals: [goal()] });
   assert.equal(ctx._goalProjection(goals[0], ctx.goalCtx()), 'Add a contribution to see a finish date');
-  // household savings of $250/month for one undated goal → a real finish date
+  // household savings of $250/month for one undated $1,000 goal → done in 4 months
   ({ ctx, goals } = loadGoals({ goals: [goal()], tx: lastMonths(250) }));
-  assert.match(ctx._goalProjection(goals[0], ctx.goalCtx()), /^On track for /);
+  assert.match(ctx._goalProjection(goals[0], ctx.goalCtx()), /^On track for Feb 2027$/);
   // a dated goal shows its date
   ({ ctx, goals } = loadGoals({ goals: [goal({ targetDate: '2027-04-01' })], tx: lastMonths(250) }));
   assert.match(ctx._goalProjection(goals[0], ctx.goalCtx()), /^Target: Apr 2027$/);
