@@ -422,6 +422,17 @@ function csvBuildMapTable(amex,saved){
 }
 
 // ── PREVIEW ──────────────────────────────────────────────────
+// The file's account column, as a Bank Accounts id (ACCOUNTS) when its text matches an
+// account's name or id, ignoring case. Before, the text was saved as it was, so
+// Transactions couldn't show the account. Text that matches none is kept as written.
+function csvAccountFor(v){
+  const txt=String(v||'').trim();
+  if(!txt)return '';
+  const low=txt.toLowerCase();
+  const list=(typeof ACCOUNTS!=='undefined'&&ACCOUNTS)||[];
+  const hit=list.find(a=>String(a.name||'').trim().toLowerCase()===low)||list.find(a=>String(a.id||'').toLowerCase()===low);
+  return hit?hit.id:txt;
+}
 function csvPreview(){
   // Collect mapping
   const map={},colMap={};
@@ -467,7 +478,7 @@ function csvPreview(){
     // Merchant name
     r.name=map.name?(row[map.name]||'').trim():'';
     // Account
-    r.account=map.account?(row[map.account]||'').trim().toLowerCase():'';
+    r.account=map.account?csvAccountFor(row[map.account]):'';
     // Description / Notes
     r.description=map.desc?(row[map.desc]||'').trim():'';
     // Category and subcategory — use AutoCat if available, fall back to legacy guesser
@@ -533,7 +544,7 @@ function csvRefreshPreview(){
     const cls=isErr?'row-err':isDup?'row-dup':'';
     const subcatBadge=r.subcat?'<span class="up-subcat">'+esc(r.subcat)+'</span>':'—';
     html.push('<tr class="'+cls+(skipped?' row-skip':'') + '">'
-      +'<td>'+(r.date||'—')+'</td>'
+      +'<td>'+esc(r.date||'—')+'</td>'
       +'<td><span class="badge '+(r.type==='income'?'b-income':'b-expense')+'">'+r.type+'</span></td>'
       +'<td class="up-td-name">'+(r.name?esc(r.name):'—')+'</td>'
       +'<td class="up-td-cat">'+(r.category?esc(r.category):'—')+'</td>'
@@ -847,24 +858,28 @@ function exportTransactionsCSV() {
 // ── 4. MONTHLY SUMMARY CSV ────────────────────────────────────
 function exportSummaryCSV() {
   if (!TX.length) { toast('⚠️ No transactions to summarise'); return; }
+  // Transfers between your own accounts aren't income or spending: the same rule as
+  // Home and Budget (core.js kcIsTransferTx). Before, every transfer counted.
+  // Every profile is kept, since the file has a column per person.
+  const list = TX.filter(t => !(typeof kcIsTransferTx === 'function' ? kcIsTransferTx(t) : isTransfer(t)));
 
   // Gather all unique months
-  const monthsSet = new Set(TX.map(t => t.date.slice(0, 7)));
+  const monthsSet = new Set(list.map(t => t.date.slice(0, 7)));
   const months = [...monthsSet].sort();
 
   // Gather all unique categories
-  const catsSet = new Set(TX.filter(t => t.type === 'expense').map(t => t.category));
+  const catsSet = new Set(list.filter(t => t.type === 'expense').map(t => t.category));
   const cats = [...catsSet].sort();
 
   const headers = ['Month', getUserName('brenton')+' Income', getUserName('shelley')+' Income', 'Joint Income', 'Total Income', 'Total Expenses', 'Net', ...cats.map(c => c + ' (Expense)')];
 
   const rows = months.map(m => {
-    const bInc  = TX.filter(t => t.date.startsWith(m) && t.type === 'income'  && t.person === 'brenton').reduce((s,t) => s + Number(t.amount), 0);
-    const sInc  = TX.filter(t => t.date.startsWith(m) && t.type === 'income'  && t.person === 'shelley').reduce((s,t) => s + Number(t.amount), 0);
-    const jInc  = TX.filter(t => t.date.startsWith(m) && t.type === 'income'  && t.person === 'joint').reduce((s,t) => s + Number(t.amount), 0);
+    const bInc  = list.filter(t => t.date.startsWith(m) && t.type === 'income'  && t.person === 'brenton').reduce((s,t) => s + Number(t.amount), 0);
+    const sInc  = list.filter(t => t.date.startsWith(m) && t.type === 'income'  && t.person === 'shelley').reduce((s,t) => s + Number(t.amount), 0);
+    const jInc  = list.filter(t => t.date.startsWith(m) && t.type === 'income'  && t.person === 'joint').reduce((s,t) => s + Number(t.amount), 0);
     const tInc  = bInc + sInc + jInc;
-    const tExp  = TX.filter(t => t.date.startsWith(m) && t.type === 'expense').reduce((s,t) => s + Number(t.amount), 0);
-    const catAmts = cats.map(c => TX.filter(t => t.date.startsWith(m) && t.type === 'expense' && t.category === c).reduce((s,t) => s + Number(t.amount), 0).toFixed(2));
+    const tExp  = list.filter(t => t.date.startsWith(m) && t.type === 'expense').reduce((s,t) => s + Number(t.amount), 0);
+    const catAmts = cats.map(c => list.filter(t => t.date.startsWith(m) && t.type === 'expense' && t.category === c).reduce((s,t) => s + Number(t.amount), 0).toFixed(2));
     const mLabel = new Date(m + '-02').toLocaleString('en-AU', { month: 'long', year: 'numeric' });
     return [mLabel, bInc.toFixed(2), sInc.toFixed(2), jInc.toFixed(2), tInc.toFixed(2), tExp.toFixed(2), (tInc - tExp).toFixed(2), ...catAmts].join(',');
   });
@@ -882,7 +897,11 @@ const EXPORT_SECTIONS = [
     exportCSV:  () => exportTransactionsCSV(),
     clear: () => {
       if(confirm('Delete ALL transactions?\n\nNote: your auto-assignment rules will be KEPT so future imports are still auto-categorised. Only transaction records are deleted.')) {
-        TX=[]; save(K.tx,TX); renderTx(); renderDashboard(); toast('🗑️ Transactions cleared — rules preserved'); renderExportPage();
+        // Transfer pairs and suggestions only point at transactions, so they go too
+        TX=[]; save(K.tx,TX);
+        TRANSFERS=[]; save(K.transfers,TRANSFERS); TRANSFERS_PENDING=[]; save(K.transfersPending,TRANSFERS_PENDING);
+        if(typeof kcInvalidatePairs==='function')kcInvalidatePairs();
+        renderTx(); renderDashboard(); toast('🗑️ Transactions cleared — rules preserved'); renderExportPage();
       }
     }
   },

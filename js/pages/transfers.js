@@ -71,6 +71,25 @@ function trIsPendingTx(txId) {
   });
 }
 
+// Removes the confirmed pairs and the suggestions that use any of these transactions,
+// for when the transactions are deleted. Before, a deleted transaction's pair stayed, so
+// the Transfers page counted it and Clear Transactions left every pair behind.
+// The other transaction of a pair is kept as it is. Returns the number of pairs removed.
+function trRemovePairsFor(txIds) {
+  var gone = {};
+  (txIds || []).forEach(function(id) { gone[String(id)] = true; });
+  var uses = function(p) {
+    return ['txIdA', 'txIdB', 'debitTxId', 'creditTxId'].some(function(f) { return p && p[f] != null && gone[String(p[f])]; });
+  };
+  var before = TRANSFERS.length, pendBefore = TRANSFERS_PENDING.length;
+  TRANSFERS = TRANSFERS.filter(function(p) { return !uses(p); });
+  TRANSFERS_PENDING = TRANSFERS_PENDING.filter(function(p) { return !uses(p); });
+  if (TRANSFERS.length !== before) { try { save(K.transfers, TRANSFERS); } catch(e) {} }
+  if (TRANSFERS_PENDING.length !== pendBefore) { try { save(K.transfersPending, TRANSFERS_PENDING); } catch(e) {} }
+  if (typeof kcInvalidatePairs === 'function') kcInvalidatePairs();
+  return before - TRANSFERS.length;
+}
+
 // Transfer keywords for detection
 var TRANSFER_KEYWORDS = [
   'transfer', 'internal', 'linked account', 'own transfer', 'between accounts',
@@ -97,8 +116,10 @@ function detectTransfers(txArray, options) {
   });
 
   // Existing pending pair keys for dedup
+  // A re-run builds the suggestion list afresh (it replaces the old one), so the
+  // suggestions still waiting are found again rather than skipped and lost.
   var existingPendingKeys = {};
-  TRANSFERS_PENDING.forEach(function(p) {
+  if (!rerunAll) TRANSFERS_PENDING.forEach(function(p) {
     existingPendingKeys[p.debitTxId + ':' + p.creditTxId] = true;
   });
 
@@ -206,6 +227,14 @@ function detectTransfers(txArray, options) {
     }
   }
 
+  // Suggestions waiting now that a re-run would drop (their transactions are gone,
+  // paired or no longer match). Confirmed pairs are never removed by detection.
+  if (rerunAll) {
+    var fresh = {};
+    result.pending.forEach(function(p) { fresh[p.debitTxId + ':' + p.creditTxId] = true; });
+    result.droppedPending = TRANSFERS_PENDING.filter(function(p) { return !fresh[p.debitTxId + ':' + p.creditTxId]; }).length;
+  }
+
   return result;
 }
 
@@ -223,13 +252,15 @@ function runDetection(rerunAll, silent) {
 
       if (rerunAll) {
         // Show preview banner if destructive
-        if (result.updatedPairs > 0 || result.removedPairs > 0) {
+        // Before, this said it would remove confirmed pairs, which a re-run never does
+        if (result.droppedPending > 0) {
           var bannerEl = document.getElementById('tr-rerun-preview');
           if (bannerEl) {
             bannerEl.style.display = 'block';
             var msgEl = document.getElementById('tr-rerun-preview-msg');
-            if (msgEl) msgEl.textContent = 'Re-run will update ' + result.updatedPairs
-              + ' pairs and remove ' + result.removedPairs + ' confirmed pairs. Proceed?';
+            if (msgEl) msgEl.textContent = 'Re-run will remove ' + result.droppedPending
+              + (result.droppedPending === 1 ? ' suggestion' : ' suggestions')
+              + ' waiting for review that no longer match. Confirmed pairs are kept. Proceed?';
             var proceedBtn = document.getElementById('tr-rerun-proceed');
             if (proceedBtn) {
               proceedBtn.onclick = function() {
@@ -363,8 +394,8 @@ function trRenderModalList() {
       var sign = t.type === 'income' ? '+' : '-';
       html += '<div role="option" aria-selected="' + isSel + '" tabindex="0"'
         + ' class="tr-ml-row' + (isSel ? ' tr-ml-row--sel' : '') + '"'
-        + ' onclick="trModalToggleSel(' + JSON.stringify(t.id) + ')"'
-        + ' onkeydown="if(event.key===\'Enter\'||event.key==\' \'){trModalToggleSel(' + JSON.stringify(t.id) + ');event.preventDefault();}">'
+        + ' onclick="trModalToggleSel(' + esc(JSON.stringify(t.id)) + ')"'
+        + ' onkeydown="if(event.key===\'Enter\'||event.key==\' \'){trModalToggleSel(' + esc(JSON.stringify(t.id)) + ');event.preventDefault();}">'
         + '<div class="tr-ml-date">' + trFmtDate(t.date) + '</div>'
         + '<div class="tr-ml-name">' + esc(t.name || t.description || '—') + '</div>'
         + '<div class="tr-ml-cat">' + esc(t.catId === 'transfers' ? 'Transfer' : (t.category || '')) + '</div>'
@@ -737,10 +768,18 @@ function renderTransfers() {
   try { lastRun = localStorage.getItem('kf_transfer_lastrun') || ''; } catch(e) {}
 
   // KPI stats
+  // Excluded = the transactions left out of totals, by the same rule as every page
+  // (core.js kcIsTransferTx). Before, it was two per pair, counting pairs whose
+  // transactions had been deleted and missing transfers that were never paired.
   var totalTx  = TX.length;
-  var excluded = TRANSFERS.length * 2;
+  var txIds = {};
+  TX.forEach(function(t) { txIds[String(t.id)] = true; });
+  var livePairs = TRANSFERS.filter(function(p) {
+    return [p.debitTxId, p.creditTxId, p.txIdA, p.txIdB].some(function(id) { return id != null && txIds[String(id)]; });
+  });
+  var excluded = TX.filter(function(t) { return typeof kcIsTransferTx === 'function' ? kcIsTransferTx(t) : trIsConfirmedTx(t.id); }).length;
   var included = totalTx - excluded;
-  var totalExcluded = TRANSFERS.reduce(function(s, p) { return s + (p.amount || 0); }, 0);
+  var totalExcluded = livePairs.reduce(function(s, p) { return s + (p.amount || 0); }, 0);
   var pendingCount = TRANSFERS_PENDING.length;
 
   // Unmatched transactions: catId=transfers but no confirmed pair
@@ -755,7 +794,7 @@ function renderTransfers() {
   var kpiHtml = '<div class="tr-kpis">'
     + _trKpiTile('Total transactions', totalTx, '', 'tr-kpi-dim')
     + _trKpiTile('Included in analysis', included, '', 'tone-green')
-    + _trKpiTile('Excluded (transfers)', excluded, TRANSFERS.length + ' pairs · ' + fmt(totalExcluded), 'tone-pink')
+    + _trKpiTile('Excluded (transfers)', excluded, livePairs.length + ' pairs · ' + fmt(totalExcluded), 'tone-pink')
     + _trKpiTile('Pending review', pendingCount, pendingCount > 0 ? 'Needs your review' : 'All reviewed',
         pendingCount > 0 ? 'tone-amber' : 'tr-kpi-dim')
     + '</div>';
@@ -820,7 +859,7 @@ function renderTransfers() {
     + '<div class="tr-kpis tr-kpi-grid">'
     + _trKpiTile('Total transactions', totalTx, '', 'tr-kpi-dim')
     + _trKpiTile('Included in analysis', included, '', 'tone-green')
-    + _trKpiTile('Excluded (transfers)', excluded, TRANSFERS.length + ' pairs · ' + fmt(totalExcluded), 'tone-pink')
+    + _trKpiTile('Excluded (transfers)', excluded, livePairs.length + ' pairs · ' + fmt(totalExcluded), 'tone-pink')
     + _trKpiTile('Pending review', pendingCount, pendingCount > 0 ? 'Needs your review' : 'All reviewed',
         pendingCount > 0 ? 'tone-amber' : 'tr-kpi-dim')
     + '</div>'
@@ -1161,13 +1200,13 @@ function _trBuildConfirmedTab() {
     + '<button onclick="_trSetAcctFilter(\'all\')" class="tr-fpill' + (_trAcctFilter === 'all' ? ' tr-fpill--on' : '') + '">All accounts</button>'
     + acctKeys.map(function(a) {
       var active = _trAcctFilter === a;
-      return '<button onclick="_trSetAcctFilter(\'' + esc(a) + '\')" class="tr-fpill' + (active ? ' tr-fpill--on' : '') + '">' + esc(a) + '</button>';
+      return '<button onclick="_trSetAcctFilter(\'' + jsq(a) + '\')" class="tr-fpill' + (active ? ' tr-fpill--on' : '') + '">' + esc(a) + '</button>';
     }).join('')
     + '<select onchange="_trSetMonthFilter(this.value)" class="tr-fsel">'
     + '<option value="all"' + (_trMonthFilter === 'all' ? ' selected' : '') + '>All months</option>'
     + monthKeys.map(function(m) {
       var lbl = new Date(m + '-02').toLocaleString('en-AU', { month: 'long', year: 'numeric' });
-      return '<option value="' + m + '"' + (_trMonthFilter === m ? ' selected' : '') + '>' + lbl + '</option>';
+      return '<option value="' + esc(m) + '"' + (_trMonthFilter === m ? ' selected' : '') + '>' + lbl + '</option>';
     }).join('')
     + '</select>'
     + '<button onclick="_trToggleAutoFilter()" class="tr-fpill' + (_trAutoFilter ? ' tr-fpill--on' : '') + '">Auto only</button>'
@@ -1252,7 +1291,7 @@ function _trBuildConfirmedTab() {
       + '<div class="tr-meter-fill" style="width:' + confPct + '%;background:' + confColor + '"></div></div>'
       + '</td>'
       + '<td class="tr-td">' + sourceBadge + '</td>'
-      + '<td class="tr-td tr-td-c"><button onclick="trUnlinkPair(\'' + esc(p.id) + '\')" class="tr-btn tr-act tr-act--danger tr-act--unlink">Unlink</button></td>'
+      + '<td class="tr-td tr-td-c"><button onclick="trUnlinkPair(\'' + jsq(p.id) + '\')" class="tr-btn tr-act tr-act--danger tr-act--unlink">Unlink</button></td>'
       + '</tr>';
   });
 
@@ -1334,7 +1373,7 @@ function _trBuildPendingTab() {
     var desc     = debitTx ? esc((debitTx.name || debitTx.description || '').slice(0, 24)) : '';
 
     tableHtml += '<tr class="tr-row">'
-      + '<td class="tr-td"><input type="checkbox" ' + (isSel ? 'checked' : '') + ' onchange="trBulkToggle(\'' + esc(p.id) + '\',this.checked)" class="tr-cb"></td>'
+      + '<td class="tr-td"><input type="checkbox" ' + (isSel ? 'checked' : '') + ' onchange="trBulkToggle(\'' + jsq(p.id) + '\',this.checked)" class="tr-cb"></td>'
       + '<td class="tr-td tr-td-date">' + esc(trFmtDate(date)) + '</td>'
       + '<td class="tr-td"><div class="tr-acct">' + (fromAcct || fromDesc) + '</div><div class="tr-acct-desc">' + fromDesc + '</div></td>'
       + '<td class="tr-td-arrow">→</td>'
@@ -1347,8 +1386,8 @@ function _trBuildPendingTab() {
       + '</td>'
       + '<td class="tr-td tr-td-c">'
       + '<div class="tr-acts">'
-      + '<button onclick="trConfirmPending(\'' + esc(p.id) + '\')" class="tr-btn tr-act tr-act--green">Confirm</button>'
-      + '<button onclick="trRejectPending(\'' + esc(p.id) + '\')" class="tr-btn tr-act tr-act--danger">Reject</button>'
+      + '<button onclick="trConfirmPending(\'' + jsq(p.id) + '\')" class="tr-btn tr-act tr-act--green">Confirm</button>'
+      + '<button onclick="trRejectPending(\'' + jsq(p.id) + '\')" class="tr-btn tr-act tr-act--danger">Reject</button>'
       + '</div></td>'
       + '</tr>';
   });
@@ -1400,7 +1439,7 @@ function _trBuildUnmatchedTab(unmatchedTx) {
       + '<td class="tr-td tr-ellip tr-fs76">' + desc + '</td>'
       + '<td class="tr-td tr-td-amt ' + tone + '">' + sign + fmt(t.amount) + '</td>'
       + '<td class="tr-td tr-td-reason">' + esc(reason) + '</td>'
-      + '<td class="tr-td tr-td-c"><button onclick="trOpenManualModal(\'' + esc(t.id) + '\')" class="tr-btn tr-act tr-act--pink">Find match</button></td>'
+      + '<td class="tr-td tr-td-c"><button onclick="trOpenManualModal(\'' + jsq(t.id) + '\')" class="tr-btn tr-act tr-act--pink">Find match</button></td>'
       + '</tr>';
   });
 
@@ -1447,7 +1486,7 @@ function _trBuildModal() {
   var months = [...new Set(TX.map(function(t) { return t.date.slice(0, 7); }))].sort().reverse();
   var monthOpts = '<option value="">All months</option>'
     + months.map(function(m) {
-      return '<option value="' + m + '">' + new Date(m + '-02').toLocaleString('en-AU', { month: 'long', year: 'numeric' }) + '</option>';
+      return '<option value="' + esc(m) + '">' + new Date(m + '-02').toLocaleString('en-AU', { month: 'long', year: 'numeric' }) + '</option>';
     }).join('');
 
   return '<div id="tr-link-modal" role="dialog" aria-modal="true" aria-labelledby="tr-modal-title" aria-hidden="true"'

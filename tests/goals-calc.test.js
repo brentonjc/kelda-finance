@@ -202,15 +202,16 @@ test('total saved never counts buckets on top of a whole-account goal for the sa
 
 // ── Pace ───────────────────────────────────────────────────────
 
-test('pace averages the last 3 full months and ignores opening balances', () => {
+test('pace averages the last 6 full months and ignores opening balances', () => {
   const g = v2({ contributions: [
     contrib('2026-01-10', 5000, 'opening balance'),
-    contrib('2026-07-05', 900), // outside the window
+    contrib('2026-03-05', 900), // outside the window
+    contrib('2026-07-05', 900),
     contrib('2026-08-05', 300), contrib('2026-09-05', 600), contrib('2026-09-20', -100),
     contrib('2026-10-02', 2000), // this month: not a full month yet
   ] });
-  // Jul–Sep window = Jul 900 + Aug 300 + Sep 500 → 1700 / 3
-  assert.ok(Math.abs(C.goalPace(g, ctxFor()) - 1700 / 3) < 1e-9);
+  // Apr–Sep window = Jul 900 + Aug 300 + Sep 500 → 1700 / 6
+  assert.ok(Math.abs(C.goalPace(g, ctxFor()) - 1700 / 6) < 1e-9);
 });
 
 test('a young goal averages over the full months it has existed', () => {
@@ -220,13 +221,13 @@ test('a young goal averages over the full months it has existed', () => {
   assert.equal(C.goalPace(brandNew, ctxFor()), 150);
 });
 
-test('money added this month counts when the full months net to nothing', () => {
-  const g = v2({ contributions: [contrib('2026-01-15', 2000, 'opening balance'), contrib('2026-10-20', 300)] });
-  assert.equal(C.goalPace(g, ctxFor()), 300);
-  assert.equal(C.goalEta(g, ctxFor()), 26); // 7,700 to go at 300/month
-  // with a real 3-month history, this month waits until it's complete
+test('money added this month counts as one more month when the full months net to nothing', () => {
+  const g = v2({ contributions: [contrib('2026-01-15', 2000, 'opening balance'), contrib('2026-10-20', 700)] });
+  assert.equal(C.goalPace(g, ctxFor()), 100); // 700 over the 6 empty full months plus this one
+  assert.equal(C.goalEta(g, ctxFor()), 73); // 7,300 to go at 100/month
+  // with a real history, this month waits until it's complete
   g.contributions.push(contrib('2026-09-05', 600));
-  assert.equal(C.goalPace(g, ctxFor()), 200);
+  assert.equal(C.goalPace(g, ctxFor()), 100);
 });
 
 test('a goal with nothing logged uses the fallback rate', () => {
@@ -241,8 +242,8 @@ test('a dedicated account earns pace from its month-on-month balance changes', (
   const sync = C.goalSyncContributions(g, ctxFor({ ct }));
   assert.deepEqual(plain(sync.map((c) => [c.date, c.amount])), [['2026-07-01', 500], ['2026-08-01', 300], ['2026-09-01', -100], ['2026-10-01', 800]]);
   assert.ok(sync.every((c) => c.note === 'balance sync' && c.person === 'joint'));
-  // Jul 500 + Aug 300 + Sep −100 → 700 / 3
-  assert.ok(Math.abs(C.goalPace(g, ctxFor({ ct })) - 700 / 3) < 1e-9);
+  // Apr–Sep window: Jul 500 + Aug 300 + Sep −100 → 700 / 6
+  assert.ok(Math.abs(C.goalPace(g, ctxFor({ ct })) - 700 / 6) < 1e-9);
   // nothing is stored on the goal
   assert.deepEqual(plain(g.contributions), []);
 });
@@ -268,7 +269,7 @@ test('needed per month and per fortnight to hit a target date', () => {
 
 test('status: ahead, on track, behind, no date and achieved', () => {
   // needs 1000/month for 6 months
-  const withPace = (perMonth) => v2({ targetDate: '2027-04-01', contributions: [
+  const withPace = (perMonth) => v2({ targetDate: '2027-04-01', createdAt: '2026-07-01', contributions: [
     contrib('2026-01-15', 4000 - 3 * perMonth, 'opening balance'),
     contrib('2026-07-05', perMonth), contrib('2026-08-05', perMonth), contrib('2026-09-05', perMonth),
   ] });
@@ -282,8 +283,8 @@ test('status: ahead, on track, behind, no date and achieved', () => {
 
 test('finish date is remaining / pace, or null without pace', () => {
   const g = v2({ contributions: [contrib('2026-01-15', 4000, 'opening balance'), contrib('2026-09-05', 1500)] });
-  // pace 500/month, 4,500 to go → 9 months
-  assert.equal(C.goalEta(g, ctxFor()), 9);
+  // pace 1,500 / 6 = 250/month, 4,500 to go → 18 months
+  assert.equal(C.goalEta(g, ctxFor()), 18);
   assert.equal(C.goalEta(v2(), ctxFor()), null);
   assert.equal(C.goalEta(v2({ contributions: [contrib('2026-02-01', 10000)] }), ctxFor()), 0);
 });
