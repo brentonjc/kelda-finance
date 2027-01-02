@@ -1844,10 +1844,16 @@ window.addEventListener('unhandledrejection',function(e){
 
   <!-- ═══ GOALS ═══ -->
   <div class="page" id="page-goals">
+    <div id="goals-calm" class="calm gl-c" hidden></div>
+    <div id="goals-classic">
     <div class="page-title">Savings Goals</div>
     <div class="page-sub">Track progress toward your financial targets</div>
     <div id="how-to-goals"></div>
+    <div class="tx-actions">
+      <button class="btn btn-ghost" onclick="glClassic(false)"><i class="ti ti-sparkles"></i> Try the new Goals page</button>
+    </div>
     <div id="goals-content"></div>
+    </div>
   </div>
 
   <!-- ═══ MORTGAGE ═══ -->
@@ -3458,6 +3464,7 @@ window.addEventListener('unhandledrejection',function(e){
 <script defer src="js/pages/spending.js"></script>
 <script defer src="js/pages/bills-calm.js"></script>
 <script defer src="js/pages/cash-calm.js"></script>
+<script defer src="js/pages/goals-calm.js"></script>
 <script defer src="js/pages/insights.js"></script>
 <script defer src="js/pages/transactions.js"></script>
 <script defer src="js/pages/bills.js"></script>
