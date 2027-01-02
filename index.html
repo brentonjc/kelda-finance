@@ -2055,6 +2055,8 @@ window.addEventListener('unhandledrejection',function(e){
   </div>
 
   <div class="page" id="page-cash">
+    <div id="cash-calm" class="calm ct-c" hidden></div>
+    <div id="cash-classic">
     <div class="page-title">Accounts</div>
     <div class="page-sub">Record your account closing balances each month — update any time, not just month-end</div>
 
@@ -2108,7 +2110,10 @@ window.addEventListener('unhandledrejection',function(e){
     <!-- Add Account / manage bar -->
     <div class="ct-manage-bar">
       <div id="ct-account-count" class="ct-account-count"></div>
-      <button class="btn btn-primary btn-sm" onclick="ctShowAddAccountForm()" id="ct-add-acct-btn">+ Add Account</button>
+      <span class="ct-manage-btns">
+        <button class="btn btn-ghost btn-sm" onclick="ctcClassic(false)"><i class="ti ti-sparkles"></i> Try the new Bank accounts page</button>
+        <button class="btn btn-primary btn-sm" onclick="ctShowAddAccountForm()" id="ct-add-acct-btn">+ Add Account</button>
+      </span>
     </div>
 
     <!-- Inline add-account form (hidden by default) -->
@@ -2187,6 +2192,7 @@ window.addEventListener('unhandledrejection',function(e){
       <div class="chart-box"><canvas id="ct-chart"></canvas></div>
       <div class="ct-net-wrap"><div class="section-label">Latest Month Net Position</div><div id="ct-net"></div></div>
     </div>
+    </div><!-- /cash-classic -->
   </div>
 
   <!-- ═══ INSURANCE ═══ -->
@@ -3446,6 +3452,7 @@ window.addEventListener('unhandledrejection',function(e){
 <script defer src="js/pages/dashboard.js"></script>
 <script defer src="js/pages/home.js"></script>
 <script defer src="js/pages/spending.js"></script>
+<script defer src="js/pages/cash-calm.js"></script>
 <script defer src="js/pages/insights.js"></script>
 <script defer src="js/pages/transactions.js"></script>
 <script defer src="js/pages/bills.js"></script>

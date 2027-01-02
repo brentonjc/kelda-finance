@@ -216,6 +216,8 @@ function ctDeleteAccount(id) {
 }
 
 function renderCashTracker() {
+  // The calm Bank accounts page draws instead unless the classic view was chosen (cash-calm.js)
+  if (typeof ctcRender === 'function' && ctcRender()) return;
   // Rebuild CT_ACCTS from ACCOUNTS in case accounts were added/removed in Settings
   CT_ACCTS = _buildCTAccts();
 

@@ -185,7 +185,7 @@ function lockApp(){
 
   // Reset all rendered content so data isn't visible in the DOM
   ['db-cashflow','db-spending','db-networth','db-accounts','db-cat-breakdown',
-   'db-subcat-breakdown','tx-tbody','assets-stats','bva-tbody','bva-calm','spend-calm','page-dashboard','page-tax'].forEach(function(id) {
+   'db-subcat-breakdown','tx-tbody','assets-stats','bva-tbody','bva-calm','spend-calm','cash-calm','page-dashboard','page-tax'].forEach(function(id) {
     const el = document.getElementById(id);
     if (el) el.innerHTML = '';
   });
