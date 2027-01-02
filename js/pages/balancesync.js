@@ -764,6 +764,10 @@ function bsCommit(syncBalances, balancesOnly) {
       try { renderDashboard(); } catch (e) {}
       if (t.liab && typeof liabRenderPage === 'function') { try { liabRenderPage(); } catch (e) {} }
       if (c.acctId === 'offset' && typeof syncOffsetToMortgage === 'function') { try { syncOffsetToMortgage(); } catch (e) {} }
+      // Bank Accounts and Goals read the restored balances too, so they'd show the undone
+      // figures until the next reload. Each renders only into its own page's elements.
+      if (typeof renderCashTracker === 'function') { try { renderCashTracker(); } catch (e) {} }
+      if (typeof renderGoalsPage === 'function') { try { renderGoalsPage(); } catch (e) {} }
       toast('Import undone');
     });
   }

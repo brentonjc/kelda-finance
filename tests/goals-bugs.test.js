@@ -112,7 +112,7 @@ test('projection uses real savings and asks for a contribution when there is non
   assert.equal(ctx._goalProjection(goals[0], ctx.goalCtx()), 'Add a contribution to see a finish date');
   // household savings of $250/month for one undated $1,000 goal → done in 4 months
   ({ ctx, goals } = loadGoals({ goals: [goal()], tx: lastMonths(250) }));
-  assert.match(ctx._goalProjection(goals[0], ctx.goalCtx()), /^On track for Feb 2027$/);
+  assert.match(ctx._goalProjection(goals[0], ctx.goalCtx()), /^At this pace, done around Feb 2027$/);
   // a dated goal shows its date
   ({ ctx, goals } = loadGoals({ goals: [goal({ targetDate: '2027-04-01' })], tx: lastMonths(250) }));
   assert.match(ctx._goalProjection(goals[0], ctx.goalCtx()), /^Target: Apr 2027$/);
