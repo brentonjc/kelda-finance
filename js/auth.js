@@ -106,6 +106,7 @@ function unlock(){
   LIABILITIES = load(K.liabilities)  || [];
   BUDGETS     = load(K.budgets)      || {};
   LBUDGETS    = load(K.lbudgets)     || {};
+  if (typeof kcResetBudgetCache === 'function') kcResetBudgetCache();
   LRULES      = load(K.rules)        || {};
   try { if (typeof migrateRulesToPattern === 'function') migrateRulesToPattern(); } catch(e) { console.warn('migrateRulesToPattern:', e); }
   try { if (typeof migrateTxFields === 'function') migrateTxFields(); } catch(e) { console.warn('migrateTxFields:', e); }
@@ -190,6 +191,7 @@ function lockApp(){
   TX = []; BILLS = []; BILL_ALIASES = {}; BILLS_DISMISSED = []; MORTGAGE = {}; INS = []; SUPER = {};
   GOALS = []; CT = {}; LRECURRING = []; TRANSFERS = []; EQUITIES = [];
   LIABILITIES = []; BUDGETS = {}; LBUDGETS = {}; LRULES = {};
+  if (typeof kcResetBudgetCache === 'function') kcResetBudgetCache();
   SUPER_MONTHLY = {}; LIAB_MONTHLY = {}; EQ_MONTHLY = {};
   if (typeof resetRuleIndex === 'function') resetRuleIndex();
 

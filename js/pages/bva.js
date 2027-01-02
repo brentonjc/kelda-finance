@@ -229,6 +229,8 @@ function saveLBudget(catId, value) {
   if (!v || v <= 0) { delete LBUDGETS[catId]; }
   else { LBUDGETS[catId] = v; }
   save(K.lbudgets, LBUDGETS);
+  // Annual budgets (core.js) take the change from this month on; earlier months keep theirs
+  if (typeof kcSetAnnualBudget === 'function') kcSetAnnualBudget(catId, (!v || v <= 0) ? 0 : v * 12, thisMonth());
   renderBVA();
   if(typeof qsCheckAndAutoComplete==='function')qsCheckAndAutoComplete();
 }

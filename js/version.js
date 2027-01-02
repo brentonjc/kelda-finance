@@ -27,11 +27,30 @@
 //  Writing guide: docs/specs/whats-new.md §6.
 // ═══════════════════════════════════════════════════════════════
 
-var APP_VERSION = '2.13.0';
+var APP_VERSION = '2.13.1';
 
 // Newest first. `date` is ISO YYYY-MM-DD. `notes` is a short list
 // of human-readable highlights shown in the Settings history.
 var APP_CHANGELOG = [
+  {
+    version: '2.13.1',
+    date: '2027-01-02',
+    title: 'Groundwork for the new design',
+    headline: 'Keep each year’s budget when you change it',
+    highlight: true,
+    benefits: [
+      'Transactions in the Transfers category no longer count as spending, even when unpaired',
+      'Changing a budget now applies from this month, so past years keep the budget they had',
+      'Pages with many transfers load faster',
+    ],
+    link: { page: 'bva', label: 'See your Budget' },
+    notes: [
+      'Budgets are now kept as yearly amounts with the month each one starts. Your monthly limits became yearly budgets, and the Budget page works as before',
+      'A transaction you put in Transfers is left out of totals, as paired transfers already were',
+      'Each import is recorded by account with the dates it covers, ready for showing how fresh each account is',
+      'Bills can be marked as ended or as still going, ready for the new Bills page',
+    ],
+  },
   {
     version: '2.13.0',
     date: '2027-01-02',

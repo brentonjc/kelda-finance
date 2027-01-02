@@ -585,6 +585,15 @@ function csvCommitRows(opts){
   // Record the CSV-import timestamp (after auto-categorisation, which runs at
   // parse time) for the data-health insight cards.
   try { save(K.lastCsvImport, today()); } catch(e) {}
+  // And one entry in the import history, per account, with the dates the file covers
+  try {
+    if (count > 0 && typeof kcRecordImport === 'function') {
+      var added = TX.slice(0, TX.length - before), byAcct = {};
+      added.forEach(function(t){ var a = t.account || ''; var e = byAcct[a] || (byAcct[a] = { from: t.date, to: t.date, count: 0 });
+        if (t.date < e.from) e.from = t.date; if (t.date > e.to) e.to = t.date; e.count++; });
+      Object.keys(byAcct).forEach(function(a){ kcRecordImport({ account: a, from: byAcct[a].from, to: byAcct[a].to, count: byAcct[a].count, source: opts ? 'bank file with balances' : 'file' }); });
+    }
+  } catch(e) { console.warn('import log', e); }
   return count;
 }
 
@@ -941,6 +950,7 @@ const EXPORT_SECTIONS = [
       if(confirm('Clear all budget limits?')) {
         // Also drop any limits left in the pre-ledger store so nothing lingers.
         LBUDGETS = {}; save(K.lbudgets, LBUDGETS);
+        save(K.budgetsV2, {}); if (typeof kcResetBudgetCache === 'function') kcResetBudgetCache();
         BUDGETS = {};  save(K.budgets, BUDGETS);
         if (typeof renderBVA === 'function') renderBVA();
         toast('🗑️ Budgets cleared'); renderExportPage();

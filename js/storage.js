@@ -51,7 +51,7 @@ function load(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e
 // changed Kelda's data, so this tab can't overwrite it with older figures.
 function save(k,v){return saveChecked(k,v);}
 // save() that reports whether the write landed, for multi-store writes that must roll back on failure.
-function saveChecked(k,v){if(typeof kfStaleTab!=='undefined'&&kfStaleTab){kfShowDataBanner('stale');return false;}try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){console.warn('Storage unavailable:',e);if(typeof kfShowDataBanner==='function')kfShowDataBanner('full');return false;}}
+function saveChecked(k,v){if(typeof kfStaleTab!=='undefined'&&kfStaleTab){kfShowDataBanner('stale');return false;}try{localStorage.setItem(k,JSON.stringify(v));if(k==='cff_transfers'&&typeof kcInvalidatePairs==='function')kcInvalidatePairs();return true;}catch(e){console.warn('Storage unavailable:',e);if(typeof kfShowDataBanner==='function')kfShowDataBanner('full');return false;}}
 
 // ── Data safety: one banner for a failed save or a change from another tab ──
 var kfStaleTab=false, kfBannerShown=null;

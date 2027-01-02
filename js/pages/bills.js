@@ -422,7 +422,10 @@ function migrateBillsSchema() {
 // ended. Kelda keeps it, but it no longer counts as due. Bills you added yourself never
 // have a last-seen date, so they're never treated as ended.
 function blMayHaveEnded(b) {
-  if (!b || b.source === 'manual' || !b.lastSeenDate || !b.frequency) return false;
+  if (!b) return false;
+  if (b.endedAt) return true;      // you marked it as ended
+  if (b.keepActive) return false;  // you said it's still going
+  if (b.source === 'manual' || !b.lastSeenDate || !b.frequency) return false;
   return blRecencyGateTriggered([{ date: b.lastSeenDate }], b.frequency);
 }
 
