@@ -301,6 +301,24 @@ test('a property with no date waits for the earliest dated one, with its loan', 
   assert.deepEqual([a.month('2026-08').property, a.month('2026-08').liabilities], [1400000, 1000000]);
 });
 
+test('a property with no date counts from its first recorded value or loan, if sooner', () => {
+  const props = { properties: [house({ acquiredDate: '' }), house({ id: 2, homeValue: 500000, balance: 0, acquiredDate: '2026-08-10' })] };
+  const at = (a) => ['2026-05', '2026-06', '2026-08'].map((m) => [a.month(m).property, a.month(m).liabilities]);
+  const value = loadApp({ CT: cash({ '2026-05': 0 }), MORTGAGE: props }, { cff_prop_monthly: { 1: { '2026-06': 850000 } } });
+  assert.deepEqual(at(value), [[0, 0], [850000, 600000], [1350000, 600000]]);
+  const loan = loadApp({ CT: cash({ '2026-05': 0 }), MORTGAGE: props, LIAB_MONTHLY: { mortgage_primary: { '2026-05': 0, '2026-06': 610000 } } });
+  assert.deepEqual(at(loan), [[0, 0], [900000, 610000], [1400000, 610000]]);
+  // Its own date still wins over an earlier record
+  const dated = loadApp({ CT: cash({ '2026-05': 0 }), MORTGAGE: { properties: [house({ acquiredDate: '2026-08-01' })] } }, { cff_prop_monthly: { 1: { '2026-06': 850000 } } });
+  assert.deepEqual(at(dated), [[0, 0], [0, 0], [900000, 600000]]);
+});
+
+test('recorded equities are kept while any holding has no purchase date', () => {
+  const share = (id, purchaseDate) => ({ id, type: 'stock', qty: 10, cost: 100, currentPrice: 200, purchaseDate, sales: [] });
+  const a = loadApp({ CT: cash({ '2026-05': 0 }), EQ_MONTHLY: { '2026-06': { closing: 700 } }, EQUITIES: [share(1, ''), share(2, '2026-08-05')] });
+  assert.deepEqual(['2026-05', '2026-06', '2026-07', '2026-08'].map((m) => a.month(m).equities), [0, 700, 700, 700]);
+});
+
 test('a purchase date saved only in the older format still counts', () => {
   const a = loadApp({ CT: cash({ '2026-05': 0 }), MORTGAGE: { acquiredDate: '2026-08-10', properties: [house({ acquiredDate: '' })] } });
   assert.deepEqual(['2026-07', '2026-08'].map((m) => a.month(m).property), [0, 900000]);

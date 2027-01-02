@@ -38,14 +38,14 @@ var APP_CHANGELOG = [
     title: 'Assets start from their purchase date',
     headline: 'See assets in your history only from when you bought them',
     benefits: [
-      'A property with no purchase date no longer appears before your first dated one',
+      'A property with no purchase date no longer fills in every past month when another has one',
       'Adding a property starts with an empty form, not the last property’s figures',
     ],
     link: { page: 'assets', label: 'See net worth' },
     notes: [
-      'A property with no purchase date waits for the earliest property that has one. If none has a date, it’s still filled in and marked as an estimate',
+      'A property with no purchase date counts from its first recorded value, or from the earliest property that has a date, whichever is sooner. If none has a date, it’s still filled in and marked as an estimate',
       'Adding a property no longer copies another property’s value and loan into it. If you already have a duplicate, delete it on the Mortgage page',
-      'Portfolio values recorded before your earliest share purchase date no longer count towards net worth. That includes past values of holdings you’ve since deleted',
+      'Portfolio values recorded before your earliest share purchase date no longer count towards net worth. That includes past values of holdings you’ve since deleted. If any holding has no purchase date, recorded values are kept',
     ],
   },
   {
