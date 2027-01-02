@@ -98,7 +98,7 @@ function toast(msg,dur=2400,type){
   if (!type) type = 'info';
   const iconKey = TOAST_TYPE_ICON[type] || TOAST_TYPE_ICON.info;
   t.className = 'toast-' + type;
-  t.innerHTML = (typeof ICON === 'function' ? ICON(iconKey, {cls:'toast-ico'}) : '') + '<span>' + text + '</span>';
+  t.innerHTML = (typeof ICON === 'function' ? ICON(iconKey, {cls:'toast-ico'}) : '') + '<span>' + esc(text) + '</span>';
   t.classList.add('show');
   setTimeout(()=>t.classList.remove('show'),dur);
 }
@@ -839,9 +839,9 @@ var _HOW_TO = {
   ]},
   smartrules: { title:'Smart Rules', items:[
     {icon:'bolt', h:'Confirmed Rules', b:'Rules you create or confirm manually. These have the highest priority and are always applied first. Use Exact match for specific merchants, Contains for chains like "Coles" that add location suffixes.'},
-    {icon:'robot', h:'Auto-Learned patterns', b:'Every time you manually categorise a transaction, the app learns that merchant → category mapping. Once a merchant is seen 3+ times it gains high confidence. Promote any learned pattern to a confirmed rule with one click.'},
+    {icon:'robot', h:'Rules learned from you', b:'Every time you change a transaction\'s category, the app saves a rule for that merchant, which shows in the list as a Rule. Patterns learned by earlier versions show as Auto-Learned: confirm one to make it a rule.'},
     {icon:'= vs ◡', h:'Exact vs Contains matching', b:'Exact match: the cleaned merchant name must match precisely (case-insensitive). Contains match: the transaction name only needs to include your keyword — ideal for "Starbucks" matching "Starbucks Sydney CBD".'},
-    {icon:'123', h:'Rule priority order', b:'Transfers are detected first, then your Confirmed Rules, then high-confidence Learned patterns, then the built-in keyword database, then low-confidence learned patterns, and finally an amount signal as a last resort.'}
+    {icon:'123', h:'Rule priority order', b:'Transfers are detected first, then rules (an Exact match, then the longest Contains match), then the built-in keyword database. Anything else stays uncategorised for you to review.'}
   ]},
   equities: { title:'Equities & Holdings', items:[
     {icon:'trending-up', h:'Add a holding', b:'Enter the ticker (ASX code), quantity, cost base ($/share) and purchase date. The app calculates current value using current price data.'},
@@ -1027,13 +1027,16 @@ function migrateLegacyTheme(){
   } catch(e) {}
 }
 
-// The landing/login screen (and the pre-auth onboarding wizard) is dark-only by
-// design — it's branded artwork that doesn't hold up in light mode. The user's
-// light/dark preference only takes effect once they're inside the app. This
+// The landing/login screen is dark-only by design — it's branded artwork that
+// doesn't hold up in light mode. The user's light/dark preference only takes
+// effect inside the app, and in onboarding (calm style, built for both modes, so
+// the import screen doesn't change mode once the PIN signs the person in). This
 // applies the right mode for the current context WITHOUT touching their saved
 // cff_mode, so their preference is preserved for when they unlock.
 function applyThemeForContext(){
-  var inApp = (typeof loggedIn !== 'undefined' && loggedIn);
+  var onb = false;
+  try { onb = document.documentElement.getAttribute('data-ob-active') === '1'; } catch(e) {}
+  var inApp = onb || (typeof loggedIn !== 'undefined' && loggedIn);
   applyThemeAttrs(getPalette(), inApp ? getMode() : 'dark');
 }
 

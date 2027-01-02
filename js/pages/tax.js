@@ -20,6 +20,12 @@
 // ═══════════════════════════════════════════════════════════════
 
 var TAX_PEOPLE = ['brenton', 'shelley'];
+// The people the page shows: the second person only when the household has one (Settings ▸
+// second person, hasSecondUser in app.js). Their saved records stay in TAX_PEOPLE's data.
+// Before, a one-person household still saw a second person's return.
+function taxPeopleShown() {
+  return (typeof hasSecondUser === 'function' && !hasSecondUser()) ? TAX_PEOPLE.slice(0, 1) : TAX_PEOPLE.slice();
+}
 var TAX_TABS = [
   { id: 'overview',    label: 'Overview' },
   { id: 'return',      label: 'Return' },
@@ -143,9 +149,12 @@ function taxDefaultFy(today) {
 function _taxInitUi() {
   var today = taxToday();
   if (!taxUi.fy || TAX_FYS.indexOf(taxUi.fy) === -1) taxUi.fy = taxDefaultFy(today);
+  var shown = taxPeopleShown();
+  // A person or Household view that's no longer shown (the second person was removed) resets
+  if (taxUi.person && shown.indexOf(taxUi.person) === -1 && !(taxUi.person === 'household' && shown.length > 1)) taxUi.person = null;
   if (!taxUi.person) {
     var ap = typeof activeProfile !== 'undefined' ? activeProfile : 'brenton';
-    taxUi.person = TAX_PEOPLE.indexOf(ap) !== -1 ? ap : 'household';
+    taxUi.person = shown.indexOf(ap) !== -1 ? ap : (shown.length > 1 ? 'household' : shown[0]);
   }
 }
 
@@ -165,7 +174,7 @@ function renderTaxPage() {
   // Switchers
   h += '<div class="tax-switches">';
   h += '<label class="tax-switch-fld"><span class="tax-sr">Person</span><select id="tax-person" aria-label="Person" onchange="taxSetPerson(this.value)">';
-  TAX_PEOPLE.concat(['household']).forEach(function(id) {
+  (taxPeopleShown().length > 1 ? taxPeopleShown().concat(['household']) : taxPeopleShown()).forEach(function(id) {
     h += '<option value="' + id + '"' + (id === p ? ' selected' : '') + '>' + esc(_taxName(id)) + '</option>';
   });
   h += '</select></label>';
@@ -350,7 +359,7 @@ function _taxNotModelledHtml() {
 
 // ── Household ───────────────────────────────────────────────────
 function _taxHouseholdHtml(c, fy, today) {
-  var cols = TAX_PEOPLE.map(function(p) {
+  var cols = taxPeopleShown().map(function(p) {
     var ws = _taxWorksheet(p, fy, today);
     return { p: p, ws: ws, res: ws.res, r: ws.ret, next: _taxNextInstalment(p, today) };
   });
@@ -394,7 +403,7 @@ function _taxHouseholdHtml(c, fy, today) {
 function _taxInstalmentsHtml(person, fy, today) {
   if (person === 'household') {
     return '<div class="card"><div class="empty"><p>Instalments are set up for each person.</p>' +
-      '<div class="tax-btn-row">' + TAX_PEOPLE.map(function(p) {
+      '<div class="tax-btn-row">' + taxPeopleShown().map(function(p) {
         return '<button class="btn btn-ghost" onclick="taxSetPerson(\'' + p + '\')">' + esc(_taxName(p)) + '</button>';
       }).join('') + '</div></div></div>';
   }
@@ -982,7 +991,7 @@ function _taxRowInfo(ws, id) {
 function _taxReturnHtml(person, fy, today) {
   if (person === 'household') {
     return '<div class="card"><div class="empty"><p>Each person has their own return worksheet.</p>' +
-      '<div class="tax-btn-row">' + TAX_PEOPLE.map(function(p) {
+      '<div class="tax-btn-row">' + taxPeopleShown().map(function(p) {
         return '<button class="btn btn-ghost" onclick="taxSetPerson(\'' + p + '\')">' + esc(_taxName(p)) + '</button>';
       }).join('') + '</div></div></div>';
   }
@@ -1301,7 +1310,7 @@ function _taxDetInst(ws) {
 
   // Not _taxIncNum: that shows 0 as blank, and here 0 is a real answer that overrides the credit
   h += '<div class="form-grid"><div><label class="lbl" for="tax-d-instato">Credit in ATO online services ($)</label>' +
-       '<input id="tax-d-instato" type="number" inputmode="decimal" step="0.01" min="0" value="' + (c.entered ? c.ato : '') + '" onchange="taxIncSet(\'instcheck.ato\',this.value)">' +
+       '<input id="tax-d-instato" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(c.entered ? c.ato : '') + '" onchange="taxIncSet(\'instcheck.ato\',this.value)">' +
        '<div class="tax-note">Leave blank until you\'ve checked. Once entered, the return uses this figure.</div></div></div>';
   if (c.entered) {
     if (c.matches) {
@@ -1746,7 +1755,7 @@ function _taxNextVest(ws) {
 function _taxShareHtml(person, fy, today) {
   if (person === 'household') {
     return '<div class="card"><div class="empty"><p>Share awards are recorded for each person.</p>' +
-      '<div class="tax-btn-row">' + TAX_PEOPLE.map(function(p) {
+      '<div class="tax-btn-row">' + taxPeopleShown().map(function(p) {
         return '<button class="btn btn-ghost" onclick="taxSetPerson(\'' + p + '\')">' + esc(_taxName(p)) + '</button>';
       }).join('') + '</div></div></div>';
   }
@@ -2370,7 +2379,7 @@ function _taxMaybeFirstRun() {
   var ov = document.getElementById('tax-sheet');
   if (ov && ov.classList.contains('open')) return;
   var c = taxCfg();
-  _taxFirstRunQueue = TAX_PEOPLE.filter(function(p) { return !_taxPerson(c, p).firstRunDone; });
+  _taxFirstRunQueue = taxPeopleShown().filter(function(p) { return !_taxPerson(c, p).firstRunDone; });
   if (_taxFirstRunQueue.length) _taxShowFirstRun();
 }
 

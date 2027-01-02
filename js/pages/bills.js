@@ -43,13 +43,17 @@ function blPickIcon(key, catId, subcat, billType) {
 }
 
 // ── Date / math utilities ────────────────────────────────────
+// Dates are local: toISOString() is UTC, so east of Greenwich a local midnight came
+// back as the day before (in Sydney blAddDays(d, 1) gave d, and each monthly step
+// landed a day earlier than the last).
+function blYMD(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function blAddDays(dateStr, n) {
   var d = new Date(dateStr + 'T00:00:00'); d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
+  return blYMD(d);
 }
 function blAddMonths(dateStr, n) {
   var d = new Date(dateStr + 'T00:00:00'); d.setMonth(d.getMonth() + n);
-  return d.toISOString().slice(0, 10);
+  return blYMD(d);
 }
 function blAddInterval(dateStr, freq, mult) {
   mult = mult || 1;
@@ -111,7 +115,7 @@ function blAuHolidays(year) {
   var easter = blEasterSunday(year);
   var goodFriday = new Date(easter); goodFriday.setDate(easter.getDate()-2);
   var easterMonday = new Date(easter); easterMonday.setDate(easter.getDate()+1);
-  function iso(d){ return d.toISOString().slice(0,10); }
+  function iso(d){ return blYMD(d); }
   return [year+'-01-01', year+'-01-26', iso(goodFriday), iso(easterMonday), year+'-04-25', year+'-12-25', year+'-12-26'];
 }
 function blIsAuHoliday(dateStr) {
@@ -397,7 +401,7 @@ function migrateBillsSchema() {
       var d = new Date();
       var lastDayOfMonth = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
       d.setDate(Math.min(dueDay, lastDayOfMonth));
-      var nextDue = d.toISOString().slice(0,10);
+      var nextDue = blYMD(d);
       if (nextDue < today()) nextDue = blComputeNextDueDate(nextDue, freq);
       // Migrated records were already user-curated bills, so the conservative
       // default is 'bill' rather than the fresh-detection 'direct_debit' catch-all.
@@ -533,7 +537,7 @@ function blMondayOf(dateStr) {
   var d = new Date(dateStr + 'T00:00:00');
   var day = d.getDay();
   d.setDate(d.getDate() + ((day === 0 ? -6 : 1) - day));
-  return d.toISOString().slice(0, 10);
+  return blYMD(d);
 }
 // Amount of a bill occurring within the selected period (for the sankey).
 function blPeriodAmount(b) {
@@ -624,6 +628,9 @@ function blSetTab(t) {
 // ══════════════════════════════════════════════════════════════
 function renderBills() {
   blEnsureBillsReady();
+  // The calm Bills page draws instead, unless the classic page is chosen (bills-calm.js).
+  // Reminders still go out, since the classic banner that sends them isn't drawn.
+  if (typeof blcRender === 'function' && blcRender()) { blMaybeNotify(); return; }
   blRenderReviewButton();
   blRenderDueSoonBanner();
   blRenderTabPanel();
@@ -859,11 +866,11 @@ function blRenderSankey() {
     var srcY1 = lY, srcY2 = lY + flowH;
     var tgtY1 = nd.y, tgtY2 = nd.y + nd.h;
     var cx = Math.round((colX1 + nodeW + colX2) / 2);
-    var clickAttr = blSankeyDrill ? '' : (' onclick="blSankeyDrill=\'' + nd.id + '\';blRenderSankey()" class="bl-sankey-link"');
+    var clickAttr = blSankeyDrill ? '' : (' onclick="blSankeyDrill=\'' + jsq(nd.id) + '\';blRenderSankey()" class="bl-sankey-link"');
     paths += '<path d="M' + (colX1+nodeW) + ',' + srcY1 + ' C' + cx + ',' + srcY1 + ' ' + cx + ',' + tgtY1 + ' ' + colX2 + ',' + tgtY1
       + ' L' + colX2 + ',' + tgtY2 + ' C' + cx + ',' + tgtY2 + ' ' + cx + ',' + srcY2 + ' ' + (colX1+nodeW) + ',' + srcY2 + ' Z"'
-      + ' fill="' + nd.color + '" opacity="0.34"/>';
-    rects += '<rect x="' + colX2 + '" y="' + nd.y + '" width="' + nodeW + '" height="' + nd.h + '" rx="3" fill="' + nd.color + '"' + clickAttr + '/>';
+      + ' fill="' + esc(nd.color) + '" opacity="0.34"/>';
+    rects += '<rect x="' + colX2 + '" y="' + nd.y + '" width="' + nodeW + '" height="' + nd.h + '" rx="3" fill="' + esc(nd.color) + '"' + clickAttr + '/>';
     var labelY = nd.y + Math.round(nd.h/2) + 4;
     labels += '<text x="' + (colX2+nodeW+9) + '" y="' + labelY + '" font-size="12" fill="' + textTok + '">' + esc(nd.label).slice(0,26) + '</text>'
       + '<text x="' + (colX2+nodeW+9) + '" y="' + (labelY+13) + '" font-size="10" fill="' + blToken('--muted') + '">' + fmt(nd.amt) + '</text>';
@@ -1057,23 +1064,23 @@ function blRenderTable() {
         ? '<span class="bl-price-pill" onclick="event.stopPropagation();blOpenReviewModal()" title="Price change detected — review">' + ICON('trending-up') + '</span>'
         : '';
       actionCell = '<div class="bl-row-actions">' + priceChip +
-        '<button class="bl-icon-btn" title="Edit bill" aria-label="Edit ' + esc(b.displayName||'bill') + '" onclick="blOpenEditModal(\'' + b.id + '\')">' + ICON('pencil') + '</button>' +
-        '<button class="bl-icon-btn danger" title="Delete bill" aria-label="Delete ' + esc(b.displayName||'bill') + '" onclick="blOpenEditModal(\'' + b.id + '\',true)">' + ICON('trash') + '</button>' +
+        '<button class="bl-icon-btn" title="Edit bill" aria-label="Edit ' + esc(b.displayName||'bill') + '" onclick="blOpenEditModal(\'' + jsq(b.id) + '\')">' + ICON('pencil') + '</button>' +
+        '<button class="bl-icon-btn danger" title="Delete bill" aria-label="Delete ' + esc(b.displayName||'bill') + '" onclick="blOpenEditModal(\'' + jsq(b.id) + '\',true)">' + ICON('trash') + '</button>' +
         '</div>';
     }
 
-    return '<tr class="bl-clickable' + (pending ? ' bl-row-pending' : '') + '" onclick="blOpenDetail(\'' + b.id + '\')" title="View details">' +
+    return '<tr class="bl-clickable' + (pending ? ' bl-row-pending' : '') + '" onclick="blOpenDetail(\'' + jsq(b.id) + '\')" title="View details">' +
       '<td class="bl-td-first' + (pending ? ' bl-td-first--pending' : '') + '" data-label="Biller">' +
         '<div class="bl-biller-cell">' +
         '<div class="bl-biller-ico">' + iconTag(b.icon) + '</div>' +
         '<div><div class="bl-biller-name">' + esc(b.displayName||'Bill') + blPaidByBadge(b) + '</div>' +
         '<div class="bl-muted bl-freq">' + esc(blFreqAmountLabel(b)) + '</div></div></div></td>' +
       '<td class="bl-td bl-td--type" data-label="Type">' +
-        '<button class="btype-btn ' + typeCls + '" onclick="event.stopPropagation();blToggleTypeMenu(\'' + rowId + '\')">' + typeLbl + '</button>' +
-        '<div class="type-dropdown" id="' + rowId + '_dd" onclick="event.stopPropagation()">' +
-        '<button class="type-option" onclick="event.stopPropagation();blSelectType(\'' + b.id + '\',\'bill\',\'' + rowId + '\')">Bill</button>' +
-        '<button class="type-option" onclick="event.stopPropagation();blSelectType(\'' + b.id + '\',\'subscription\',\'' + rowId + '\')">Subscription</button>' +
-        '<button class="type-option" onclick="event.stopPropagation();blSelectType(\'' + b.id + '\',\'direct_debit\',\'' + rowId + '\')">Direct Debit</button>' +
+        '<button class="btype-btn ' + typeCls + '" onclick="event.stopPropagation();blToggleTypeMenu(\'' + jsq(rowId) + '\')">' + typeLbl + '</button>' +
+        '<div class="type-dropdown" id="' + esc(rowId) + '_dd" onclick="event.stopPropagation()">' +
+        '<button class="type-option" onclick="event.stopPropagation();blSelectType(\'' + jsq(b.id) + '\',\'bill\',\'' + jsq(rowId) + '\')">Bill</button>' +
+        '<button class="type-option" onclick="event.stopPropagation();blSelectType(\'' + jsq(b.id) + '\',\'subscription\',\'' + jsq(rowId) + '\')">Subscription</button>' +
+        '<button class="type-option" onclick="event.stopPropagation();blSelectType(\'' + jsq(b.id) + '\',\'direct_debit\',\'' + jsq(rowId) + '\')">Direct Debit</button>' +
         '</div><div class="bl-muted bl-subcat">' + esc(blSubcatOrCatLabel(b)) + '</div></td>' +
       '<td class="bl-td bl-muted bl-td--account" data-label="Account">' + esc(b.account || '—') + '</td>' +
       '<td class="bl-td mono bl-td--amt" data-label="Amount">' + (b.amountType === 'variable' ? '~' : '') + fmt(b.amount) + '</td>' +
@@ -1204,7 +1211,7 @@ function blRenderReviewModal() {
     var typeCls = BILL_TYPE_CLASS[b.billType] || 'btype-dd';
     var typeLbl = BILL_TYPE_LABELS[b.billType] || 'Direct Debit';
     var occText = Math.round((b.confidence||0)*100) + '%';
-    html += '<div class="review-row" id="' + rowId + '">' +
+    html += '<div class="review-row" id="' + esc(rowId) + '">' +
       '<div class="review-icon">' + iconTag(b.icon) + '</div>' +
       '<div class="review-main">' +
       '<div class="review-kind review-kind-new">' + ICON('sparkles') + ' New detection</div>' +
@@ -1213,14 +1220,14 @@ function blRenderReviewModal() {
       '</div>' +
       '<div class="review-actions">' +
       '<div class="dismiss-default">' +
-      '<button class="btn-danger-ghost" onclick="blShowDismissConfirm(\'' + rowId + '\')">Dismiss</button>' +
-      '<button class="btn btn-primary btn-sm" onclick="blConfirmDetection(\'' + b.id + '\')">Confirm</button>' +
+      '<button class="btn-danger-ghost" onclick="blShowDismissConfirm(\'' + jsq(rowId) + '\')">Dismiss</button>' +
+      '<button class="btn btn-primary btn-sm" onclick="blConfirmDetection(\'' + jsq(b.id) + '\')">Confirm</button>' +
       '</div>' +
-      '<div class="dismiss-confirm" id="' + rowId + '_dc">' +
+      '<div class="dismiss-confirm" id="' + esc(rowId) + '_dc">' +
       '<div class="bl-dismiss-q">Dismiss permanently?</div>' +
       '<div class="bl-btn-row">' +
-      '<button class="btn btn-ghost btn-sm" onclick="blCancelDismiss(\'' + rowId + '\')">Cancel</button>' +
-      '<button class="btn-danger-ghost" onclick="blDismissDetection(\'' + b.id + '\',\'' + rowId + '\')">Yes, dismiss</button>' +
+      '<button class="btn btn-ghost btn-sm" onclick="blCancelDismiss(\'' + jsq(rowId) + '\')">Cancel</button>' +
+      '<button class="btn-danger-ghost" onclick="blDismissDetection(\'' + jsq(b.id) + '\',\'' + jsq(rowId) + '\')">Yes, dismiss</button>' +
       '</div></div>' +
       '</div></div>';
   });
@@ -1231,7 +1238,7 @@ function blRenderReviewModal() {
     var oldAmt = b.amount, newAmt = b.pendingAmountUpdate.newAmount;
     var pct = oldAmt ? Math.abs(((newAmt-oldAmt)/oldAmt)*100).toFixed(1) : '0.0';
     var dir = newAmt > oldAmt ? 'increase' : 'decrease';
-    html += '<div class="review-row" id="' + rowId + '">' +
+    html += '<div class="review-row" id="' + esc(rowId) + '">' +
       '<div class="review-icon">' + iconTag(b.icon) + '</div>' +
       '<div class="review-main">' +
       '<div class="review-kind review-kind-price">' + ICON('trending-up') + ' Price change detected</div>' +
@@ -1239,8 +1246,8 @@ function blRenderReviewModal() {
       '<div class="review-meta">Was ' + fmt(oldAmt) + ' · Now ' + fmt(newAmt) + ' · ' + pct + '% ' + dir + '</div>' +
       '</div>' +
       '<div class="review-actions"><div class="bl-btn-row">' +
-      '<button class="btn btn-ghost btn-sm" onclick="blKeepOldAmount(\'' + b.id + '\')">Keep old amount</button>' +
-      '<button class="btn btn-primary btn-sm" onclick="blAcceptNewAmount(\'' + b.id + '\')">Accept ' + fmt(newAmt) + '</button>' +
+      '<button class="btn btn-ghost btn-sm" onclick="blKeepOldAmount(\'' + jsq(b.id) + '\')">Keep old amount</button>' +
+      '<button class="btn btn-primary btn-sm" onclick="blAcceptNewAmount(\'' + jsq(b.id) + '\')">Accept ' + fmt(newAmt) + '</button>' +
       '</div></div></div>';
   });
   el.innerHTML = html;
@@ -1263,8 +1270,10 @@ function blConfirmDetection(billId) {
   var b = BILLS.find(function(x){ return x.id === billId; });
   if (!b) return;
   b.status = 'confirmed';
+  b._userConfirmed = true;   // you confirmed it (Quick Start step 6), rather than detection alone
   blRecordBillAlias(b.merchantKey, b._rawSample || b.displayName);
   save(K.bills, BILLS);
+  if (typeof qsCheckAndAutoComplete === 'function') qsCheckAndAutoComplete();
   toast('✅ ' + (b.displayName||'Bill') + ' confirmed');
   blRenderReviewModal(); renderBills();
 }
@@ -1405,7 +1414,7 @@ function blPopulateBillCatSelect() {
   var catSel = document.getElementById('bill-cat');
   if (!catSel) return;
   var filtered = LCATS.filter(function(c){ return !c.type || c.type === 'both' || c.type === 'expense'; });
-  catSel.innerHTML = filtered.map(function(c){ return '<option value="' + c.id + '">' + c.name + '</option>'; }).join('');
+  catSel.innerHTML = filtered.map(function(c){ return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
   blRefreshBillSubcatSelect();
 }
 function blRefreshBillSubcatSelect() {
@@ -1413,7 +1422,7 @@ function blRefreshBillSubcatSelect() {
   var subSel = document.getElementById('bill-subcat');
   if (!catSel || !subSel) return;
   var subs = getSubcats(catSel.value);
-  subSel.innerHTML = '<option value="">No subcategory</option>' + subs.map(function(s){ return '<option value="' + s + '">' + s + '</option>'; }).join('');
+  subSel.innerHTML = '<option value="">No subcategory</option>' + subs.map(function(s){ return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
 }
 function blSaveManualBill() {
   var name = (document.getElementById('bill-name-input').value || '').trim();
@@ -1458,7 +1467,7 @@ function blPopulateEditCatSelect() {
   var catSel = document.getElementById('bill-edit-cat');
   if (!catSel) return;
   var filtered = LCATS.filter(function(c){ return !c.type || c.type === 'both' || c.type === 'expense'; });
-  catSel.innerHTML = filtered.map(function(c){ return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join('');
+  catSel.innerHTML = filtered.map(function(c){ return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
 }
 function blRefreshEditSubcatSelect() {
   var catSel = document.getElementById('bill-edit-cat');
@@ -1641,8 +1650,8 @@ function blOpenDetail(id) {
   if (nextDs) {
     html += '<div class="section-label bl-detail-sl">This occurrence (' + blDateLabel(nextDs) + ')</div>'
       + '<div class="bl-occ-row">'
-      + '<input type="number" id="bl-occ-override" placeholder="' + (Number(b.amount) || 0) + '" value="' + overrideVal + '" step="0.01" inputmode="decimal" class="bl-search-input bl-occ-input" aria-label="One-off amount for this occurrence"/>'
-      + '<button class="btn btn-ghost btn-sm" onclick="blSaveOccurrenceOverride(\'' + b.id + '\',\'' + nextDs + '\')">Set one-off</button></div>';
+      + '<input type="number" id="bl-occ-override" placeholder="' + (Number(b.amount) || 0) + '" value="' + esc(overrideVal) + '" step="0.01" inputmode="decimal" class="bl-search-input bl-occ-input" aria-label="One-off amount for this occurrence"/>'
+      + '<button class="btn btn-ghost btn-sm" onclick="blSaveOccurrenceOverride(\'' + jsq(b.id) + '\',\'' + jsq(nextDs) + '\')">Set one-off</button></div>';
   }
   if (txs.length) {
     var recent = txs.slice(-8).reverse();
@@ -1654,9 +1663,9 @@ function blOpenDetail(id) {
       + occ.map(function(ds){ return '<div class="bl-txrow"><span>' + blDateLabel(ds) + '</span><span class="mono">' + (b.amountType === 'variable' ? '~' : '') + fmt(blOccurrenceAmount(b, ds)) + '</span></div>'; }).join('');
   }
   html += '<div class="modal-actions bl-detail-actions">'
-    + '<button class="btn-danger-ghost bl-detail-del" onclick="blCloseDetail();blOpenEditModal(\'' + b.id + '\',true)"><i class="ti ti-trash"></i> Delete</button>'
+    + '<button class="btn-danger-ghost bl-detail-del" onclick="blCloseDetail();blOpenEditModal(\'' + jsq(b.id) + '\',true)"><i class="ti ti-trash"></i> Delete</button>'
     + '<button class="btn btn-ghost" onclick="blCloseDetail()">Close</button>'
-    + '<button class="btn btn-primary" onclick="blCloseDetail();blOpenEditModal(\'' + b.id + '\')"><i class="ti ti-pencil"></i> Edit</button></div>';
+    + '<button class="btn btn-primary" onclick="blCloseDetail();blOpenEditModal(\'' + jsq(b.id) + '\')"><i class="ti ti-pencil"></i> Edit</button></div>';
 
   box.innerHTML = html;
   document.getElementById('bill-detail-modal').classList.add('open');
@@ -1719,7 +1728,7 @@ function blRenderCalendar() {
     var lbl = blDateLabel(ds) + ', ' + (bills.length ? bills.length + ' bill' + (bills.length===1?'':'s') : '')
             + (bills.length && taxes.length ? ' and ' : '') + (taxes.length ? taxes.length + ' tax payment' + (taxes.length===1?'':'s') : '');
     html += '<div class="bl-cal-cell' + (n ? ' has-bills' : '') + (isToday ? ' today' : '') + '" data-ds="' + ds + '"'
-      + (n ? ' onclick="blShowCalDay(\'' + ds + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();blShowCalDay(\'' + ds + '\');}" role="button" tabindex="0" aria-label="' + lbl + '"' : '') + '>'
+      + (n ? ' onclick="blShowCalDay(\'' + jsq(ds) + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();blShowCalDay(\'' + jsq(ds) + '\');}" role="button" tabindex="0" aria-label="' + lbl + '"' : '') + '>'
       + '<div class="bl-cal-daynum">' + day + '</div>'
       + (n ? '<div class="bl-cal-dot">' + dots + '</div><div class="bl-cal-amt">' + blMoneyShort(total) + '</div>' : '') + '</div>';
   }
@@ -1753,7 +1762,7 @@ function blShowCalDay(ds) {
   dl.innerHTML = '<div class="bl-cal-daypanel">'
     + '<div class="section-label bl-daypanel-sl">' + blDateLabel(ds) + ' · ' + fmt(total) + '</div>'
     + bills.map(function(b) {
-        return '<div class="bl-txrow bl-clickable" onclick="blOpenDetail(\'' + b.id + '\')">'
+        return '<div class="bl-txrow bl-clickable" onclick="blOpenDetail(\'' + jsq(b.id) + '\')">'
           + '<div class="bl-dayrow-main"><span class="bl-biller-ico">' + iconTag(b.icon) + '</span><div><div class="bl-biller-name">' + esc(b.displayName || 'Bill') + blPaidByBadge(b) + '</div><div class="bl-muted bl-freq">' + esc(BILL_FREQ_LABELS[b.frequency] || 'Monthly') + '</div></div></div>'
           + '<div class="mono bl-txrow-amt">' + (b.amountType === 'variable' ? '~' : '') + fmt(blOccurrenceAmount(b, ds)) + '</div></div>';
       }).join('')
@@ -1821,8 +1830,8 @@ function blRenderSubscriptions() {
       + '<div class="bl-sub-main"><div class="bl-biller-name">' + esc(b.displayName || 'Subscription') + blPaidByBadge(b) + '</div>'
       + '<div class="bl-muted bl-sub-meta">' + esc(BILL_FREQ_LABELS[b.frequency] || 'Monthly') + ' · ' + fmt(b.amount) + ' · ' + fmt(blMonthlyEquivalent(b)) + '/mo</div></div>'
       + '<span class="bl-sub-flag ' + flagCls + '">' + flagLbl + '</span>'
-      + '<button class="bl-icon-btn" title="View details" aria-label="View ' + esc(b.displayName || '') + '" onclick="blOpenDetail(\'' + b.id + '\')">' + ICON('eye') + '</button>'
-      + '<button class="bl-icon-btn danger" title="Cancel / delete" aria-label="Delete ' + esc(b.displayName || '') + '" onclick="blOpenEditModal(\'' + b.id + '\',true)">' + ICON('trash') + '</button>'
+      + '<button class="bl-icon-btn" title="View details" aria-label="View ' + esc(b.displayName || '') + '" onclick="blOpenDetail(\'' + jsq(b.id) + '\')">' + ICON('eye') + '</button>'
+      + '<button class="bl-icon-btn danger" title="Cancel / delete" aria-label="Delete ' + esc(b.displayName || '') + '" onclick="blOpenEditModal(\'' + jsq(b.id) + '\',true)">' + ICON('trash') + '</button>'
       + '</div>';
   }).join('');
   el.innerHTML = head + '<div class="bl-subs-list">' + rows + '</div>';

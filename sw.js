@@ -1,7 +1,8 @@
 // Kelda Finance — Service Worker
-// Network-first strategy: always fetches fresh code, falls back to cache if offline.
+// Network-first strategy: always fetches fresh code, falls back to the saved copy when
+// offline or when the host serves something that isn't Kelda (an error or a paused-site page).
 
-const CACHE = 'kelda-finance-v86';
+const CACHE = 'kelda-finance-v92';
 
 const SHELL = [
   './',
@@ -47,8 +48,13 @@ const SHELL = [
   './js/app.js',
   './js/core.js',
   './js/login.js',
+  './js/onboarding.js',
   './js/pages/dashboard.js',
   './js/pages/home.js',
+  './js/pages/spending.js',
+  './js/pages/bills-calm.js',
+  './js/pages/cash-calm.js',
+  './js/pages/goals-calm.js',
   './js/pages/transactions.js',
   './js/pages/bills.js',
   './js/pages/mortgage.js',
@@ -79,7 +85,6 @@ const SHELL = [
   './js/pages/goals.js',
   './js/pages/insights.js',
   './js/pages/quickstart.js',
-  './js/wizard.js',
   './js/pages/settings.js',
   './js/pages/whatsnew.js',
   './assets/icons/icon-192.png',
@@ -123,6 +128,19 @@ self.addEventListener('activate', function(e) {
 
 // Fetch: network-first for app shell files, so code changes are always picked up.
 // Falls back to cache when offline.
+// Network first, so a fresh release shows straight away. A response is only used, and
+// cached, when it's really Kelda: an error, or a host's "Site not available" page (as when
+// the Netlify account has used its monthly allowance), falls back to the saved copy, so an
+// installed Kelda still opens. HTML must carry Kelda's marker meta tag to count.
+var KF_MARKER = 'name="kelda-app"';
+function kfIsHtml(res) { return /text\/html/i.test(res.headers.get('content-type') || ''); }
+function kfFromCache(req) {
+  return caches.match(req).then(function(hit) {
+    if (hit) return hit;
+    if (req.mode === 'navigate') return caches.match('./index.html').then(function(i) { return i || caches.match('./'); });
+    return undefined;
+  });
+}
 self.addEventListener('fetch', function(e) {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
@@ -132,17 +150,26 @@ self.addEventListener('fetch', function(e) {
 
   e.respondWith(
     fetch(e.request).then(function(response) {
-      // Update cache with fresh response
-      if (response && response.status === 200) {
-        const clone = response.clone();
-        caches.open(CACHE).then(function(cache) {
-          cache.put(e.request, clone);
-        });
+      if (!response || response.status !== 200) {
+        return kfFromCache(e.request).then(function(c) { return c || response; });
       }
-      return response;
+      if (!kfIsHtml(response)) {
+        const clone = response.clone();
+        caches.open(CACHE).then(function(cache) { cache.put(e.request, clone); });
+        return response;
+      }
+      // HTML: check it's Kelda's own page before using or caching it
+      return response.clone().text().then(function(body) {
+        if (body.indexOf(KF_MARKER) === -1) {
+          return kfFromCache(e.request).then(function(c) { return c || response; });
+        }
+        const clone = response.clone();
+        caches.open(CACHE).then(function(cache) { cache.put(e.request, clone); });
+        return response;
+      });
     }).catch(function() {
       // Network failed — serve from cache (offline mode)
-      return caches.match(e.request);
+      return kfFromCache(e.request);
     })
   );
 });

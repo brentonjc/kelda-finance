@@ -1,6 +1,6 @@
 // ══════════════════════════════════════════════════════════════
 // AUTH CORE — crypto, verification, session, unlock/lock
-//   UI (profile picker, PIN keypad, welcome/data-health) lives in login.js.
+//   UI (profile picker, PIN keypad) lives in login.js.
 //   This file is DOM-agnostic except for unlock()/lockApp() app-shell wiring.
 // ══════════════════════════════════════════════════════════════
 let activeProfile='brenton',loggedIn=false;
@@ -153,32 +153,16 @@ function unlock(){
   try{populateTxCatSelect();}catch(e){console.warn('populateTxCatSelect:',e);}
   try{renderIconPicker();}catch(e){console.warn('renderIconPicker:',e);}
   try{autoDetectTransfers();}catch(e){console.warn('autoDetectTransfers:',e);}
-  // First login after onboarding → open the Quick Start guide (one-shot).
-  try {
-    if (localStorage.getItem('kf_show_quickstart') === 'true') {
-      localStorage.removeItem('kf_show_quickstart');
-      setTimeout(function(){ try { if (typeof go === 'function') go('quickstart'); } catch(e){} }, 350);
-    }
-  } catch(e) {}
+  // Quick Start no longer opens by itself after onboarding (Home's setup card does
+  // that job; Quick Start stays in the menu). Clear the old one-shot flag.
+  try { localStorage.removeItem('kf_show_quickstart'); } catch(e) {}
   // Deferred init: DOM-dependent work after render cycle completes
   setTimeout(() => {
     renderD293Section();
     syncOffsetToMortgage();
     renderRateSensitivity();
-    // Pre-fill life insurance fields from super/mortgage data
-    if (MORTGAGE.balance) {
-      const half = MORTGAGE.balance / 2;
-      ['li-b-mortgage','li-s-mortgage'].forEach(id => {
-        const e = document.getElementById(id);
-        if (e && !e.value) e.value = half;
-      });
-    }
-    if (SUPER.b?.balance) { const e=document.getElementById('li-b-assets'); if(e&&!e.value) e.value=SUPER.b.balance; }
-    if (SUPER.s?.balance) { const e=document.getElementById('li-s-assets'); if(e&&!e.value) e.value=SUPER.s.balance; }
-    if (SUPER.b?.salary)  { const e=document.getElementById('li-b-income'); if(e&&!e.value) e.value=SUPER.b.salary; }
-    if (SUPER.s?.salary)  { const e=document.getElementById('li-s-income'); if(e&&!e.value) e.value=SUPER.s.salary; }
-    if (SUPER.b?.age)     { const e=document.getElementById('li-b-age'); if(e&&!e.value) e.value=SUPER.b.age; }
-    if (SUPER.s?.age)     { const e=document.getElementById('li-s-age'); if(e&&!e.value) e.value=SUPER.s.age; }
+    // Life insurance needs inputs: the saved ones, else pre-filled from super/mortgage data
+    liInitNeeds();
     calcLifeNeeds();
   }, 300);
 }
@@ -197,7 +181,7 @@ function lockApp(){
 
   // Reset all rendered content so data isn't visible in the DOM
   ['db-cashflow','db-spending','db-networth','db-accounts','db-cat-breakdown',
-   'db-subcat-breakdown','tx-tbody','assets-stats','bva-tbody','bva-calm','page-dashboard','page-tax'].forEach(function(id) {
+   'db-subcat-breakdown','tx-tbody','assets-stats','bva-tbody','bva-calm','spend-calm','bills-calm','cash-calm','goals-calm','gl-sheet','page-dashboard','page-tax'].forEach(function(id) {
     const el = document.getElementById(id);
     if (el) el.innerHTML = '';
   });

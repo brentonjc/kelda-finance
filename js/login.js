@@ -1,5 +1,5 @@
 // ══════════════════════════════════════════════════════════════
-// LOGIN UI — entry flow (welcome splash → picker → PIN → data-health welcome)
+// LOGIN UI — entry flow (welcome splash → picker → PIN → Home)
 //   Verification/crypto/unlock live in auth.js; this file owns the DOM.
 //   Built to kelda-login-wireframe.html (WCAG 2.1 AA + Nielsen audited).
 //   House style: string concatenation, no template literals; try/catch
@@ -38,7 +38,7 @@ function _lgBuildProfiles() {
 
 // ── Screen switching ──────────────────────────────────────────
 function _lgShow(which) {
-  ['profiles','pin','welcome'].forEach(function(s) {
+  ['profiles','pin'].forEach(function(s) {
     var el = document.getElementById('kl-screen-' + s);
     if (el) el.style.display = (s === which) ? 'block' : 'none';
   });
@@ -91,6 +91,20 @@ function loginSkipIntro() {
   if (intro) intro.hidden = true;
 }
 
+// Onboarding has just set this profile's PIN, so choosing it signs the person in:
+// no splash and no second PIN entry. Opens the app through auth.js unlock(), as a
+// correct PIN does; onboarding picks the page. A re-run from Settings is already in.
+function loginAfterSetup(profileId) {
+  loginSkipIntro();
+  _lgProfiles = _lgBuildProfiles();
+  _lgActive = _lgProfiles.filter(function(p){ return p.id === profileId; })[0] || _lgProfiles[0] || null;
+  _lgPin = ''; _lgSetup = null; _lgPending = ''; _lgFail = 0;
+  if (loggedIn) return false;
+  activeProfile = _lgActive ? _lgActive.id : 'brenton';
+  if (typeof unlock === 'function') unlock();
+  return true;
+}
+
 // Show the semantic version in the bottom-left badge, which opens What's new.
 function _lgStampVersion() {
   var el = document.getElementById('kl-version');
@@ -127,11 +141,9 @@ function _lgRenderPicker() {
 }
 
 function _lgAddProfile() {
-  // Route into the existing onboarding/wizard add-profile flow if present.
-  if (typeof wzStart === 'function') { wzStart(); return; }
-  if (typeof go === 'function' && !loggedIn) { /* fall through */ }
-  loginNote('Add a second profile from Settings → Profiles after signing in.');
-  if (_lgActive) _lgRenderPinNote();
+  var msg = 'To change who uses Kelda, sign in and open Settings → Profiles.';
+  if (typeof toast === 'function') toast(msg);
+  else { loginNote(msg); if (_lgActive) _lgRenderPinNote(); }
 }
 
 // ── Screen 2: PIN entry ───────────────────────────────────────
@@ -142,7 +154,7 @@ function _lgSelectProfile(id, fromSkip) {
   _lgPin = ''; _lgPending = '';
   _lgSetup = null;
 
-  // Joint view has no PIN — go straight to the welcome/data-health screen.
+  // Joint view has no PIN — go straight in.
   if (_lgActive.joint) { loginShowWelcome(); return; }
 
   // Determine setup vs verify mode.
@@ -342,50 +354,27 @@ function _lgRenderForgot() {
   var body = document.getElementById('kl-forgot-body');
   if (!body) return;
   var others = _lgProfiles.filter(function(p){ return !p.joint && (!_lgActive || p.id !== _lgActive.id); });
+  // Honest about what the PIN is: a screen lock. Kelda's data isn't encrypted.
   if (others.length > 0) {
     var names = others.map(function(o){ return o.name; }).join(' or ');
-    if (head) head.textContent = 'No cloud account means no email reset.';
-    body.textContent = 'Ask ' + names + ' to unlock their profile, then go to Settings → Profiles → '
-      + 'Reset PIN to set you a new one. No PIN is recoverable on its own — only another unlocked '
-      + 'profile on this device can reset it.';
+    if (head) head.textContent = 'Someone else here can reset it.';
+    body.textContent = 'Ask ' + names + ' to sign in and open Settings → Profiles → Reset PIN. '
+      + 'You then choose a new PIN the next time you sign in, and your data stays as it is. '
+      + 'Kelda has no online account, so there’s no email reset.';
   } else {
     if (head) head.textContent = 'This is the only profile on this device.';
-    body.textContent = 'There is no one else who can reset your PIN. Your only recovery is a recent '
-      + 'full export (Settings → Export Data), which you can re-import after re-onboarding. Without a '
-      + 'backup, a forgotten PIN means starting fresh — that is the real cost of local-only encryption, '
-      + 'worth weighing against a periodic export habit.';
+    body.textContent = 'The PIN only locks Kelda’s screen. Kelda has no online account, so there’s no email reset. '
+      + 'The way back is a recent backup: clear Kelda from this browser (or reinstall the app), set it up again, '
+      + 'then choose Restore a backup. Without a backup, clearing Kelda removes your figures, so don’t rush: '
+      + 'a PIN often comes back to you later.';
   }
 }
 
-// ── Screen 3: post-unlock welcome / data health ───────────────
+// ── After a correct PIN: straight to Home ────────────────────
+// The "Welcome back" health screen is gone: backup and import reminders are on
+// Home's Worth a look instead. Kept under its old name for existing callers.
 function loginShowWelcome() {
-  var health;
-  try { health = getDataHealth(); } catch(e) { health = { backup:{days:null,severity:'danger'}, csvImport:{days:null,severity:'danger'} }; }
-
-  var title = document.getElementById('kl-welcome-title');
-  if (title) title.textContent = 'Welcome back, ' + (_lgActive ? _lgActive.name : 'there') + ' 👋';
-
-  _lgPaintInsight('backup', health.backup, 'never backed up');
-  _lgPaintInsight('csv', health.csvImport, 'no imports yet');
-  _lgShow('welcome');
-  var cont = document.getElementById('kl-continue');
-  if (cont) cont.focus();
-}
-
-function _lgPaintInsight(key, info, neverLabel) {
-  var icon = document.getElementById('kl-' + key + '-icon');
-  var meta = document.getElementById('kl-' + key + '-meta');
-  var action = document.getElementById('kl-' + key + '-action');
-  var sev = info.severity;
-  var label;
-  if (info.days === null) label = neverLabel.charAt(0).toUpperCase() + neverLabel.slice(1);
-  else if (sev === 'danger') label = 'Overdue — ' + info.days + ' day' + (info.days !== 1 ? 's' : '') + ' ago';
-  else if (sev === 'warn')   label = 'Due soon — ' + info.days + ' day' + (info.days !== 1 ? 's' : '') + ' ago';
-  else                       label = 'Up to date — ' + info.days + ' day' + (info.days !== 1 ? 's' : '') + ' ago';
-  if (icon) icon.className = 'kl-insight-icon ' + sev;
-  if (meta) { meta.className = 'kl-insight-meta ' + sev; meta.textContent = label; }
-  // Ghost by default; only emphasise when there's something to do.
-  if (action) action.classList.toggle('kl-emph', sev !== 'ok');
+  _lgEnter('dashboard');
 }
 
 // Enter the app, then optionally route/act once the shell is up.
@@ -421,13 +410,10 @@ document.addEventListener('DOMContentLoaded', function() {
   var signin = document.getElementById('kl-signin');   if (signin) signin.addEventListener('click', _lgSignIn);
   var back = document.getElementById('kl-back');       if (back) back.addEventListener('click', _lgBack);
   var forgot = document.getElementById('kl-forgot');   if (forgot) forgot.addEventListener('click', _lgToggleForgot);
-  var cont = document.getElementById('kl-continue');   if (cont) cont.addEventListener('click', function(){ _lgEnter('dashboard'); });
-  var ba = document.getElementById('kl-backup-action'); if (ba) ba.addEventListener('click', function(){ _lgEnter('export'); });
-  var ca = document.getElementById('kl-csv-action');    if (ca) ca.addEventListener('click', function(){ _lgEnter('transactions', function(){ if (typeof openCsvModal === 'function') openCsvModal(); }); });
 });
 
 // ── Compatibility shims for existing callers ──────────────────
-// (wizard.js, onboarding, and boot all reference these names.)
+// (onboarding and boot reference these names.)
 function selProfile(p) { loginInit(); }
 function showPinScreen() { loginInit(); }
 function applyLoginProfileVis() { if (!loggedIn && typeof loginInit === 'function') loginInit(); }

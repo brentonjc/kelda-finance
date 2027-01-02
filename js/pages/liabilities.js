@@ -35,11 +35,7 @@ function liabAllMortgages() {
     var repmt = 0;
     if (isIO) { repmt = m.balance * r; }
     else if (r && n) { repmt = m.balance * (r * Math.pow(1+r,n)) / (Math.pow(1+r,n)-1); }
-    var payoffDate = '';
-    if (!isIO && r && n) {
-      var d = new Date(); d.setMonth(d.getMonth() + n);
-      payoffDate = d.toLocaleDateString('en-AU', { month:'short', year:'numeric' });
-    }
+    var payoffDate = !isIO && r && n ? liabMortgagePayoff(m.balance, m.rate, repmt, n, m.offset) : '';
     return [{
       id: 'mortgage_primary', type: 'mortgage',
       lender: m.lenderName || 'Home Loan',
@@ -63,11 +59,7 @@ function liabAllMortgages() {
     var repmt = 0;
     if (isIO) { repmt = p.balance * r; }
     else if (r && n) { repmt = p.balance * (r * Math.pow(1+r,n)) / (Math.pow(1+r,n)-1); }
-    var payoffDate = '';
-    if (!isIO && r && n) {
-      var d = new Date(); d.setMonth(d.getMonth() + n);
-      payoffDate = d.toLocaleDateString('en-AU', { month:'short', year:'numeric' });
-    }
+    var payoffDate = !isIO && r && n ? liabMortgagePayoff(p.balance, p.rate, repmt, n, p.offset) : '';
     items.push({
       id: liabMortgageId(p), type: 'mortgage',
       lender: p.name || 'Home Loan',
@@ -78,6 +70,18 @@ function liabAllMortgages() {
     });
   });
   return items;
+}
+
+// Payoff date of a mortgage at its repayment. Money in its offset account earns no interest
+// against the loan, so more of each repayment goes to principal and it finishes sooner.
+function liabMortgagePayoff(balance, ratePa, repmt, termMonths, offset) {
+  var sched = liabAmortise(Number(balance) || 0, Number(ratePa) || 0, repmt, termMonths, offset);
+  return sched.negAmort ? '' : sched.payoffDate;
+}
+// The offset balance against a liability linked to a mortgage property, or 0
+function liabOffsetFor(l) {
+  var p = l && _liabLinkedMortgageProp(l.id);
+  return p ? Math.max(0, Number(p.offset) || 0) : 0;
 }
 
 // The id a property's own loan goes by when it isn't linked to a LIABILITIES entry. The first
@@ -112,38 +116,36 @@ function liabTotalInterest() {
   var total = 0;
   LIABILITIES.forEach(function(l) {
     if (l.type === 'hecs' || !Number(l.rate) || !Number(l.termMonths)) return;
-    var sched = liabAmortise(Number(l.balance), Number(l.rate), Number(l.payment), Number(l.termMonths));
+    var sched = liabAmortise(Number(l.balance), Number(l.rate), Number(l.payment), Number(l.termMonths), liabOffsetFor(l));
     total += sched.totalInterest;
   });
   return total;
 }
 
+// Monthly income is the average of the last 3 whole months that had income. This month isn't
+// over, so counting it made the ratio jump early in a month, when only some pay had landed.
 function liabDTI() {
-  var pfx = thisMonth();
-  var monthInc = TX.filter(function(t) { return t.type === 'income' && t.date.startsWith(pfx); })
-    .reduce(function(s, t) { return s + Number(t.amount); }, 0);
-  if (!monthInc) {
-    var total = 0, count = 0;
-    for (var i = 1; i <= 3; i++) {
-      var now = new Date();
-      var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      var m = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-      var inc = TX.filter(function(t) { return t.type === 'income' && t.date.startsWith(m); })
-        .reduce(function(s, t) { return s + Number(t.amount); }, 0);
-      if (inc > 0) { total += inc; count++; }
-    }
-    monthInc = count ? total / count : 0;
+  var total = 0, count = 0, now = new Date();
+  for (var i = 1; i <= 3; i++) {
+    var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    var m = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    var inc = TX.filter(function(t) { return t.type === 'income' && String(t.date || '').startsWith(m); })
+      .reduce(function(s, t) { return s + Number(t.amount); }, 0);
+    if (inc > 0) { total += inc; count++; }
   }
+  var monthInc = count ? total / count : 0;
   if (!monthInc) return null;
   return (liabMonthlyTotal() / monthInc) * 100;
 }
 
-function liabAmortise(balance, ratePa, monthlyPayment, termMonths) {
+// offset (optional): a mortgage offset balance, so interest is charged on balance − offset only
+function liabAmortise(balance, ratePa, monthlyPayment, termMonths, offset) {
   var result = { rows: [], totalInterest: 0, totalCost: 0, payoffDate: '', warning: '', negAmort: false };
   if (!balance || !termMonths) return result;
 
   var r = ratePa / 100 / 12;
   var bal = balance;
+  var off = Math.max(0, Number(offset) || 0);
   var d = new Date();
 
   if (ratePa === 0) {
@@ -159,7 +161,7 @@ function liabAmortise(balance, ratePa, monthlyPayment, termMonths) {
     return result;
   }
 
-  var firstInterest = bal * r;
+  var firstInterest = Math.max(0, bal - off) * r;
   if (monthlyPayment > 0 && monthlyPayment <= firstInterest) {
     result.negAmort = true;
     result.warning = ICON('alert-triangle') + ' Minimum payment does not cover interest — balance is growing';
@@ -168,7 +170,7 @@ function liabAmortise(balance, ratePa, monthlyPayment, termMonths) {
 
   var maxMonths = termMonths > 0 ? Math.max(termMonths, 600) : 600;
   for (var i = 1; i <= maxMonths && bal > 0.01; i++) {
-    var interest = bal * r;
+    var interest = Math.max(0, bal - off) * r;
     var principal = Math.min(monthlyPayment - interest, bal);
     if (principal < 0) {
       result.negAmort = true;
@@ -194,7 +196,7 @@ function liabAmortise(balance, ratePa, monthlyPayment, termMonths) {
 
 function liabDebtFreeDate(l) {
   if (!l.balance || !l.payment || l.type === 'hecs') return '';
-  var sched = liabAmortise(Number(l.balance), Number(l.rate), Number(l.payment), Number(l.termMonths) || 600);
+  var sched = liabAmortise(Number(l.balance), Number(l.rate), Number(l.payment), Number(l.termMonths) || 600, liabOffsetFor(l));
   return sched.negAmort ? '' : (sched.payoffDate || '');
 }
 
@@ -230,7 +232,7 @@ function liabAvalancheHint() {
     if (!highest || Number(l.rate) > Number(highest.rate)) highest = l;
   });
   if (!highest || !Number(highest.rate)) return '';
-  return ICON('bulb') + ' Paying off ' + esc(highest.lender) + ' (' + highest.rate + '% p.a.) first saves the most interest (avalanche strategy)';
+  return ICON('bulb') + ' Paying off ' + esc(highest.lender) + ' (' + esc(highest.rate) + '% p.a.) first saves the most interest (avalanche strategy)';
 }
 
 function liabSorted() {
@@ -307,7 +309,7 @@ function liabRenderSummary() {
     highestRateHtml = '<div class="liab-hi">'
       + '<span class="liab-hi-ico">' + ICON('alert-triangle') + '</span>'
       + '<span class="liab-sum-lbl">Highest rate:</span>'
-      + '<strong class="liab-mono ' + rTone + '">' + highest.rate + '% p.a.</strong>'
+      + '<strong class="liab-mono ' + rTone + '">' + esc(highest.rate) + '% p.a.</strong>'
       + '<span class="liab-hi-lender">' + esc(highest.lender) + '</span>'
       + '</div>';
   }
@@ -369,9 +371,9 @@ function liabRenderMortgages() {
       + '<div class="liab-lender liab-lender--12">' + esc(m.lender) + '</div>'
       + '<div class="liab-stats">'
       + '<div><div class="liab-stat-lbl">Balance</div><div class="liab-stat-val tone-danger">' + fmt(m.balance) + '</div></div>'
-      + '<div><div class="liab-stat-lbl">Interest Rate</div><div class="liab-stat-val ' + rTone + '">' + m.rate + '% p.a.</div></div>'
+      + '<div><div class="liab-stat-lbl">Interest Rate</div><div class="liab-stat-val ' + rTone + '">' + esc(m.rate) + '% p.a.</div></div>'
       + '<div><div class="liab-stat-lbl">Monthly Payment</div><div class="liab-stat-pay">' + fmt(m.payment) + '</div></div>'
-      + '<div><div class="liab-stat-lbl">Payoff</div><div class="liab-stat-txt">' + (m.payoffDate || 'Interest Only') + '</div></div>'
+      + '<div><div class="liab-stat-lbl">Payoff</div><div class="liab-stat-txt">' + esc(m.payoffDate || 'Interest Only') + '</div></div>'
       + '</div>'
       + progHtml
       + '</div>';
@@ -457,8 +459,8 @@ function liabRenderList() {
     // Amortisation schedule
     var scheduleHtml = '';
     if (!isHecs && Number(l.termMonths) > 0) {
-      var sched = liabAmortise(Number(l.balance), Number(l.rate), Number(l.payment), Number(l.termMonths));
-      var schedId = 'liab-sched-' + l.id;
+      var sched = liabAmortise(Number(l.balance), Number(l.rate), Number(l.payment), Number(l.termMonths), liabOffsetFor(l));
+      var schedId = 'liab-sched-' + esc(l.id);
       var schedSummary = '';
       if (sched.negAmort) {
         schedSummary = '<div class="liab-sched-warn liab-sched-warn--neg tone-danger">' + sched.warning + '</div>';
@@ -499,7 +501,7 @@ function liabRenderList() {
       scheduleHtml = '<div class="liab-sched">'
         + schedSummary
         + (tableHtml
-          ? '<button onclick="liabToggleSched(\'' + l.id + '\')" id="btn-sched-' + l.id + '" class="liab-sched-btn">View Schedule ▾</button>'
+          ? '<button onclick="liabToggleSched(\'' + jsq(l.id) + '\')" id="btn-sched-' + esc(l.id) + '" class="liab-sched-btn">View Schedule ▾</button>'
           : '')
         + tableHtml
         + '</div>';
@@ -528,21 +530,21 @@ function liabRenderList() {
     html += '<div class="card liab-card liab-card--' + toneKey + '">'
       + '<div class="liab-card-hd">'
       + '<div class="liab-badges">'
-      + '<span class="liab-pill ' + (toneKey === 'slate' ? 'liab-tone-slate' : 'tone-' + toneKey) + '">' + info.emoji + ' ' + info.label + '</span>'
+      + '<span class="liab-pill ' + (toneKey === 'slate' ? 'liab-tone-slate' : 'tone-' + toneKey) + '">' + iconTag(info.emoji) + ' ' + esc(info.label) + '</span>'
       + rateBadge
       + mortgageLinkBadge
       + '</div>'
       + '<div class="liab-acts">'
       + '<button onclick="liabOpenModal(' + realIdx + ')" class="liab-act tone-pink">' + ICON('pencil') + '</button>'
-      + '<button onclick="liabConfirmDelete(\'' + l.id + '\')" class="liab-act tone-danger">' + ICON('trash') + '</button>'
+      + '<button onclick="liabConfirmDelete(\'' + jsq(l.id) + '\')" class="liab-act tone-danger">' + ICON('trash') + '</button>'
       + '</div>'
       + '</div>'
       + '<div class="liab-lender">' + esc(l.lender) + '</div>'
       + '<div class="liab-stats">'
       + '<div><div class="liab-stat-lbl">Balance</div><div class="liab-stat-val tone-danger">' + fmt(Number(l.balance)) + '</div></div>'
-      + '<div><div class="liab-stat-lbl">' + (isHecs ? 'CPI Indexation' : 'Interest Rate') + '</div><div class="liab-stat-val ' + rTone + '">' + l.rate + (isHecs ? '% CPI est.' : '% p.a.') + '</div></div>'
+      + '<div><div class="liab-stat-lbl">' + (isHecs ? 'CPI Indexation' : 'Interest Rate') + '</div><div class="liab-stat-val ' + rTone + '">' + esc(l.rate) + (isHecs ? '% CPI est.' : '% p.a.') + '</div></div>'
       + '<div><div class="liab-stat-lbl">' + (isHecs ? 'Annual Repayment' : 'Monthly Payment') + '</div><div class="liab-stat-pay">' + fmt(Number(l.payment)) + (isHecs ? '/yr' : '/mo') + '</div></div>'
-      + (!isHecs ? '<div><div class="liab-stat-lbl">Due Date</div><div class="liab-stat-txt">' + (l.dueDay ? l.dueDay + dueSuffix + ' of month' : '—') + '</div></div>' : '<div></div>')
+      + (!isHecs ? '<div><div class="liab-stat-lbl">Due Date</div><div class="liab-stat-txt">' + (l.dueDay ? esc(l.dueDay) + dueSuffix + ' of month' : '—') + '</div></div>' : '<div></div>')
       + '</div>'
       + progHtml
       + utilHtml
@@ -881,18 +883,18 @@ function renderLiabMonthlyGrid() {
         var asOf = typeof bsLiabDate === 'function' ? bsLiabDate(item.id, m) : null;
         rows += '<div class="sp-mo-row">'
           + '<div class="sp-mo-month">' + ml + (asOf ? '<span class="mo-entry-date">' + txFmtDate(asOf) + '</span>' : '') + '</div>'
-          + '<input type="number" step="1000" value="' + bal + '" inputmode="decimal"'
-          + ' onchange="liabMonthUpdate(\'' + item.id + '\',\'' + m + '\',this.value)"'
+          + '<input type="number" step="1000" value="' + esc(bal) + '" inputmode="decimal"'
+          + ' onchange="liabMonthUpdate(\'' + jsq(item.id) + '\',\'' + jsq(m) + '\',this.value)"'
           + ' class="sp-mo-input"/>'
           + (diffStr ? '<div class="sp-mo-diff ' + diffTone + '">' + diffStr + '</div>' : '<div class="sp-mo-diff-empty"></div>')
-          + '<button onclick="liabMonthDel(\'' + item.id + '\',\'' + m + '\')" class="sp-mo-del">' + ICON('trash') + '</button>'
+          + '<button onclick="liabMonthDel(\'' + jsq(item.id) + '\',\'' + jsq(m) + '\')" class="sp-mo-del">' + ICON('trash') + '</button>'
           + '</div>';
       });
     }
 
     html += '<div class="sp-mo-card">'
       + '<div class="sp-mo-hd">'
-      + '<span class="liab-mo-ico">' + item.icon + '</span>'
+      + '<span class="liab-mo-ico">' + iconTag(item.icon) + '</span>'
       + '<div class="sp-mo-main">'
       + '<div class="sp-mo-fund">' + esc(item.label) + '</div>'
       + (item.note ? '<div class="liab-mo-note">' + item.note + '</div>' : '')
@@ -903,10 +905,10 @@ function renderLiabMonthlyGrid() {
       + (typeof bsHistoryHtml === 'function' ? bsHistoryHtml('liab:' + item.id, true) : '')
       + '<div class="sp-mo-add">'
       + '<div class="sp-field"><label class="sp-mo-lbl">Month</label>'
-      + '<select id="liab-mo-inp-' + item.id + '" class="sp-mo-sel">' + _liabMonthlyMonthOpts(curMo) + '</select></div>'
+      + '<select id="liab-mo-inp-' + esc(item.id) + '" class="sp-mo-sel">' + _liabMonthlyMonthOpts(curMo) + '</select></div>'
       + '<div class="sp-field sp-field--sm"><label class="sp-mo-lbl">Closing Balance (AUD)</label>'
-      + '<input type="number" id="liab-mo-bal-' + item.id + '" placeholder="0" step="1000" inputmode="decimal" class="sp-input-16"/></div>'
-      + '<button class="btn btn-primary btn-sm sp-mo-save" onclick="liabMonthSave(\'' + item.id + '\')">Save</button>'
+      + '<input type="number" id="liab-mo-bal-' + esc(item.id) + '" placeholder="0" step="1000" inputmode="decimal" class="sp-input-16"/></div>'
+      + '<button class="btn btn-primary btn-sm sp-mo-save" onclick="liabMonthSave(\'' + jsq(item.id) + '\')">Save</button>'
       + '</div>'
       + '</div>';
   });

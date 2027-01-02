@@ -2,6 +2,7 @@
 <html lang="en-AU" data-palette="kelda" data-mode="dark">
 <head>
 <meta charset="UTF-8"/>
+<meta name="kelda-app" content="1"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
 <title>Kelda Finance</title>
 <meta name="description" content="Private, local-only personal finance manager for households — track net worth, budgets, bills, superannuation and more."/>
@@ -62,294 +63,6 @@
 <!-- Chart.js -->
 <script defer src="assets/vendor/chart.umd.min.js" onerror="window._chartJsError=true"></script>
 
-<style id="ob-css">
-/* ══ Kelda Finance — Onboarding (two-panel redesign) ═══════════
-   Early-hide rule: set by inline script before body renders   */
-[data-ob-active="1"] #login-screen,
-[data-ob-active="1"] #main,
-[data-ob-active="1"] #bottom-tab-bar,
-[data-ob-active="1"] #fab,
-[data-ob-active="1"] #fab-menu,
-[data-ob-active="1"] #fab-overlay,
-[data-ob-active="1"] #mob-menu,
-[data-ob-active="1"] #mob-menu-overlay,
-[data-ob-active="1"] #nav-overlay,
-[data-ob-active="1"] #celebration-overlay { display: none !important; }
-
-#onboarding-overlay {
-  position: fixed; inset: 0; z-index: 9999;
-  background: var(--n950);
-  color: var(--text);
-  font-family: var(--font-body);
-  -webkit-font-smoothing: antialiased;
-}
-#onboarding-overlay.ob-done { display: none; }
-
-.ob-shell { display: flex; height: 100%; overflow: hidden; }
-
-/* ── Left rail ── */
-.ob-left {
-  width: 360px; flex-shrink: 0; height: 100%;
-  display: flex; flex-direction: column;
-  padding: 40px 36px; background: var(--n900);
-  position: relative; overflow: hidden; transition: background .5s ease;
-}
-.ob-left::before {
-  content: ''; position: absolute; inset: 0;
-  background: linear-gradient(180deg, var(--accent-glow, transparent) 0%, transparent 55%);
-  transition: background .5s ease; pointer-events: none;
-}
-.ob-wordmark { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; position: relative; }
-.ob-wordmark-icon { width: 32px; height: 32px; }
-.ob-wordmark-text { font-family: var(--font-head); font-weight: 700; font-size: 17px; color: var(--text); letter-spacing: -0.01em; }
-.ob-tagline {
-  font-size: 13px; color: var(--n300); line-height: 1.5; margin-bottom: 40px;
-  transition: opacity .3s ease; position: relative; min-height: 20px;
-}
-
-/* Step indicator */
-.ob-steps { display: flex; flex-direction: column; gap: 0; position: relative; }
-.ob-step { display: flex; align-items: flex-start; gap: 14px; position: relative; }
-.ob-step-track { display: flex; flex-direction: column; align-items: center; width: 20px; flex-shrink: 0; }
-.ob-step-circle {
-  width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--n600);
-  background: transparent; display: flex; align-items: center; justify-content: center;
-  font-size: 10px; font-weight: 600; color: var(--n300); transition: all .25s ease;
-  flex-shrink: 0; position: relative; z-index: 1;
-}
-.ob-step-circle.active { background: var(--pink); border-color: var(--pink); color: var(--white); }
-.ob-step-circle.complete { background: var(--green); border-color: var(--green); color: var(--white); }
-.ob-step-line { width: 1px; height: 28px; background: var(--n600); margin: 3px 0; transition: background .4s ease; }
-.ob-step-line.complete { background: var(--green); }
-.ob-step-content { padding-bottom: 32px; padding-top: 1px; }
-.ob-step-label { font-size: 14px; color: var(--n300); transition: color .25s ease; line-height: 1; margin-top: 1px; }
-.ob-step-label.active { color: var(--text); }
-.ob-step-label.complete { color: var(--success-ink); }
-
-/* Preview card */
-.ob-preview-wrap { margin-top: auto; position: relative; }
-.ob-preview-eyebrow { font-size: 10px; font-weight: 600; color: var(--n300); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 4px; }
-.ob-preview-sub { font-size: 11px; color: var(--n300); margin-bottom: 10px; }
-.ob-preview-card {
-  background: var(--n800); border: 0.5px solid var(--n600); border-radius: 14px;
-  padding: 14px; width: 180px; filter: blur(5px); opacity: .45;
-  transition: filter .6s ease, opacity .6s ease; overflow: hidden;
-}
-.ob-preview-card.reveal-1 { filter: blur(3px); opacity: .6; }
-.ob-preview-card.reveal-2 { filter: blur(1.5px); opacity: .75; }
-.ob-preview-card.reveal-3 { filter: blur(0.5px); opacity: .9; }
-.ob-preview-card.reveal-4 { filter: blur(0); opacity: 1; }
-.ob-preview-label { font-size: 8px; color: var(--n300); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 2px; }
-.ob-preview-amount { font-family: var(--font-mono); font-size: 18px; color: var(--primary-ink); margin-bottom: 10px; }
-.ob-preview-bar-wrap { margin-bottom: 10px; }
-.ob-preview-bar-label { font-size: 7px; color: var(--n300); margin-bottom: 2px; }
-.ob-preview-bar { height: 4px; border-radius: 2px; margin-bottom: 3px; }
-.ob-preview-tx { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-.ob-preview-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.ob-preview-line { height: 5px; border-radius: 2px; background: var(--n600); }
-.ob-preview-variant { display: none; }
-.ob-preview-variant.active { display: block; }
-
-/* ── Right panel ── */
-.ob-right { flex: 1; overflow-y: auto; display: flex; align-items: center; justify-content: center; padding: 48px 40px; }
-.ob-panel { width: 100%; max-width: 460px; display: none; animation: kfFadeIn .25s ease; }
-.ob-panel.active { display: block; }
-
-@keyframes kfFadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes kfScaleIn { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-@keyframes kfShake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
-
-.ob-back {
-  font-size: 13px; color: var(--n300); cursor: pointer; display: inline-flex; align-items: center;
-  gap: 4px; margin-bottom: 28px; background: none; border: none; font-family: var(--font-body);
-  padding: 0; transition: color .15s;
-}
-.ob-back:hover { color: var(--text); }
-
-.ob-progress-wrap { margin-bottom: 32px; }
-.ob-progress-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.ob-progress-step { font-size: 11px; color: var(--n300); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-.ob-progress-track { height: 4px; background: var(--n700); border-radius: 2px; overflow: hidden; }
-.ob-progress-fill { height: 100%; background: var(--pink); border-radius: 2px; transition: width .4s ease; }
-
-.ob-h1 { font-family: var(--font-head); font-size: 28px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; line-height: 1.2; margin-bottom: 8px; }
-.ob-h2 { font-family: var(--font-head); font-size: 22px; font-weight: 700; color: var(--text); letter-spacing: -0.01em; line-height: 1.3; margin-bottom: 8px; }
-.ob-sub { font-size: 14px; color: color-mix(in srgb, var(--muted) 85%, var(--text)); line-height: 1.6; margin-bottom: 28px; }
-
-.ob-field { margin-bottom: 20px; }
-.ob-label { display: block; font-size: 11px; font-weight: 600; color: var(--primary-ink); letter-spacing: .04em; text-transform: uppercase; margin-bottom: 7px; }
-.ob-input {
-  width: 100%; background: var(--n700); border: 1px solid var(--n600); border-radius: 10px;
-  padding: 13px 14px; font-family: var(--font-body); font-size: 16px; color: var(--text);
-  outline: none; transition: border-color .15s; -webkit-appearance: none; appearance: none;
-}
-.ob-input::placeholder { color: var(--n300); }
-.ob-input:focus { border-color: var(--pink); }
-.ob-input.valid { border-color: var(--green); }
-.ob-input.error { border-color: var(--red); }
-.ob-input.mono { font-family: var(--font-mono); }
-.ob-input.ob-shake { animation: kfShake .3s ease; }
-.ob-error { font-size: 12px; color: var(--warn-ink); min-height: 18px; margin-top: 5px; display: block; }
-.ob-helper { font-size: 12px; color: var(--n300); margin-top: 6px; line-height: 1.5; }
-
-.ob-btn-primary {
-  width: 100%; background: var(--pink); color: var(--primary-text); border: none; border-radius: 999px;
-  padding: 14px 24px; font-family: var(--font-body); font-size: 19px; font-weight: 700; cursor: pointer;
-  transition: opacity .15s, transform .1s; margin-top: 8px; min-height: 48px;
-}
-.ob-btn-primary:hover { opacity: .9; }
-.ob-btn-primary:active { transform: scale(.98); }
-.ob-btn-primary:disabled { opacity: .4; cursor: not-allowed; }
-.ob-link {
-  display: block; text-align: center; font-size: 13px; color: color-mix(in srgb, var(--muted) 85%, var(--text)); cursor: pointer;
-  margin-top: 14px; background: none; border: none; font-family: var(--font-body);
-  transition: color .15s; text-decoration: underline; text-decoration-color: transparent;
-}
-.ob-link:hover { color: var(--text); }
-
-/* Profile cards */
-.ob-profile-group { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
-.ob-profile-card {
-  background: var(--n800); border: 1.5px solid var(--n600); border-radius: 16px; padding: 16px 18px;
-  cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; position: relative;
-}
-.ob-profile-card:hover { border-color: var(--card-accent, var(--pink)); }
-.ob-profile-card.selected {
-  border-color: var(--card-accent, var(--pink)); border-width: 2px;
-  box-shadow: 0 0 0 3px var(--card-glow, rgba(240,83,138,0.12)); transform: scale(1.01);
-}
-.ob-profile-card-top { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 10px; }
-.ob-profile-icon {
-  width: 36px; height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
-  font-size: 18px; flex-shrink: 0; background: var(--card-icon-bg, rgba(240,83,138,0.12));
-}
-.ob-profile-text { flex: 1; }
-.ob-profile-headline { font-family: var(--font-head); font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
-.ob-profile-subline { font-size: 13px; color: var(--n300); line-height: 1.5; }
-.ob-profile-check {
-  width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--n600); flex-shrink: 0;
-  margin-top: 2px; display: flex; align-items: center; justify-content: center; font-size: 11px; transition: all .15s;
-}
-.ob-profile-card.selected .ob-profile-check { background: var(--card-accent, var(--pink)); border-color: var(--card-accent, var(--pink)); color: #fff; }
-.ob-profile-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.ob-profile-pill { font-size: 11px; color: var(--n300); background: var(--n700); border: 1px solid var(--n600); border-radius: 6px; padding: 3px 8px; font-weight: 500; }
-
-/* Account count tiles */
-.ob-count-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; margin-bottom: 24px; }
-.ob-count-tile {
-  background: var(--n800); border: 1.5px solid var(--n600); border-radius: 12px; height: 56px;
-  display: flex; align-items: center; justify-content: center; font-family: var(--font-head);
-  font-size: 18px; font-weight: 600; color: var(--n300); cursor: pointer; transition: all .15s;
-  user-select: none; -webkit-tap-highlight-color: transparent;
-}
-.ob-count-tile:hover { border-color: var(--pink); color: var(--text); }
-.ob-count-tile.selected { border-color: var(--pink); background: var(--pink-dim); color: var(--text); }
-
-/* Account cards */
-.ob-account-card { background: var(--n800); border: 1px solid var(--n600); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
-.ob-account-num { font-size: 11px; font-weight: 600; color: var(--n300); letter-spacing: .04em; text-transform: uppercase; margin-bottom: 10px; }
-.ob-pills-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.ob-pill {
-  font-size: 12px; color: var(--n300); background: var(--n700); border: 1px solid var(--n600); border-radius: 8px;
-  padding: 5px 10px; cursor: pointer; font-family: var(--font-body); user-select: none;
-  -webkit-tap-highlight-color: transparent; transition: background .12s, color .12s, border-color .12s;
-}
-.ob-pill.selected { background: var(--pink); border-color: var(--pink); color: var(--primary-text); }
-
-/* Divider */
-.ob-divider { display: flex; align-items: center; gap: 12px; margin: 22px 0 6px; }
-.ob-divider-line { flex: 1; height: 1px; background: var(--n600); }
-.ob-divider-label { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-
-/* Two-col + mortgage card */
-.ob-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.ob-mortgage-card { background: var(--n800); border: 1px solid var(--n600); border-radius: 14px; padding: 16px; }
-
-/* Asset tiles */
-.ob-asset-grid { display: grid; gap: 8px; margin-bottom: 10px; }
-.ob-asset-tile {
-  background: var(--n800); border: 1.5px solid var(--n600); border-radius: 12px; padding: 14px 8px;
-  display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; transition: all .15s;
-  text-align: center; user-select: none; -webkit-tap-highlight-color: transparent;
-}
-.ob-asset-tile:hover { border-color: var(--amber); }
-.ob-asset-tile.selected { border-color: var(--amber); background: var(--amber-dim); }
-.ob-asset-emoji { font-size: 20px; }
-.ob-asset-label { font-size: 10px; color: var(--n300); line-height: 1.2; }
-
-/* Toggle */
-.ob-toggle-row { display: flex; align-items: flex-start; gap: 14px; cursor: pointer; padding: 4px 0; }
-.ob-toggle {
-  width: 44px; height: 26px; border-radius: 999px; background: var(--n600); position: relative;
-  flex-shrink: 0; transition: background .2s; margin-top: 2px;
-}
-.ob-toggle.on { background: var(--pink); }
-.ob-toggle-knob { width: 20px; height: 20px; border-radius: 50%; background: #fff; position: absolute; top: 3px; left: 3px; transition: left .2s; }
-.ob-toggle.on .ob-toggle-knob { left: 21px; }
-.ob-toggle-label { flex: 1; }
-.ob-toggle-main { font-size: 14px; color: var(--text); font-weight: 500; }
-.ob-toggle-sub { font-size: 12px; color: var(--n300); margin-top: 2px; line-height: 1.4; }
-.ob-toggle-expand { max-height: 0; overflow: hidden; transition: max-height .3s ease, padding .3s ease; }
-.ob-toggle-expand.open { max-height: 120px; padding: 4px 4px 0; }
-
-.ob-pin-section { margin-bottom: 4px; }
-.ob-pin-fields { margin-top: 4px; }
-
-/* Bonus banner */
-.ob-bonus-banner {
-  text-align: center; font-size: 11px; color: var(--n300); letter-spacing: .04em; text-transform: uppercase;
-  margin-bottom: 24px; padding: 8px 16px; border: 1px solid var(--n600); border-radius: 999px; display: inline-block;
-}
-
-/* Welcome */
-.ob-welcome-inner { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 360px; margin: 0 auto; }
-.ob-welcome-icon {
-  width: 72px; height: 72px; border-radius: 20px; background: var(--pink-dim);
-  border: 1px solid rgba(240,83,138,0.2); display: flex; align-items: center; justify-content: center;
-  margin-bottom: 24px;
-}
-.ob-welcome-icon__mark { width: 44px; height: 44px; }
-
-/* Celebration / recap */
-.ob-celebration {
-  position: fixed; inset: 0; background: var(--n950); z-index: 10000; display: none;
-  flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 32px;
-}
-.ob-celebration.show { display: flex; }
-.ob-recap {
-  width: 400px; max-width: 90vw; background: var(--n900); border: 0.5px solid var(--n700); border-radius: 22px;
-  padding: 30px 30px 26px; text-align: left; box-shadow: 0 40px 100px rgba(0,0,0,0.6);
-  animation: kfScaleIn .45s cubic-bezier(0.34,1.4,0.64,1);
-}
-.ob-recap-badge {
-  width: 52px; height: 52px; border-radius: 15px; background: var(--green-dim); border: 1px solid rgba(0,200,150,0.25);
-  display: flex; align-items: center; justify-content: center; font-size: 26px; margin-bottom: 18px;
-}
-.ob-recap-title { font-family: var(--font-head); font-size: 23px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; margin-bottom: 5px; }
-.ob-recap-sub { font-size: 13px; color: var(--n300); line-height: 1.5; margin-bottom: 22px; }
-.ob-recap-list { display: flex; flex-direction: column; gap: 11px; margin-bottom: 26px; }
-.ob-recap-item { display: flex; align-items: center; gap: 12px; opacity: 0; transform: translateY(6px); animation: kfRecapIn .4s ease forwards; }
-.ob-recap-ic { width: 28px; height: 28px; border-radius: 8px; background: var(--green-dim); color: var(--success-ink); display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; }
-.ob-recap-item b { display: block; font-size: 14px; font-weight: 600; color: var(--text); }
-.ob-recap-item span { font-size: 12px; color: var(--n300); }
-@keyframes kfRecapIn { to { opacity: 1; transform: none; } }
-
-.ob-right::-webkit-scrollbar { width: 4px; }
-.ob-right::-webkit-scrollbar-track { background: transparent; }
-.ob-right::-webkit-scrollbar-thumb { background: var(--n600); border-radius: 2px; }
-
-/* ── Responsive: collapse the rail on mobile (iOS PWA) ── */
-@media (max-width: 760px) {
-  .ob-left { display: none; }
-  .ob-right { padding: 36px 20px; padding-top: max(36px, env(safe-area-inset-top, 36px)); align-items: flex-start; }
-  .ob-panel { max-width: 100%; }
-  .ob-h1 { font-size: 26px; }
-  .ob-two-col { grid-template-columns: 1fr; }
-  .ob-asset-grid { grid-template-columns: repeat(3, 1fr) !important; }
-  .ob-recap { padding: 24px 22px; }
-}
-</style>
-
 <!-- Error guards -->
 <script>
 window.addEventListener('error',function(e){
@@ -376,356 +89,144 @@ window.addEventListener('unhandledrejection',function(e){
 </script>
 
 <!-- ══════════════════════════════════════════════════════════
-     ONBOARDING OVERLAY — first child of body, z-index 9999
+     ONBOARDING — first launch only (js/onboarding.js), calm style
+     Welcome · You · PIN · First import. z-index above everything.
      ══════════════════════════════════════════════════════ -->
-<div id="onboarding-overlay">
-  <div class="ob-shell">
+<div id="onboarding-overlay" class="calm ob" role="dialog" aria-modal="true" aria-label="Set up Kelda" data-step="welcome">
+  <div class="ob-col">
 
-    <!-- ═══ LEFT RAIL ═══ -->
-    <aside class="ob-left" id="ob-left">
-      <div class="ob-wordmark">
-        <svg class="brand-mark ob-wordmark-icon" viewBox="16 16 68 68" aria-hidden="true" focusable="false">
-          <circle class="brand-mark__ring" cx="50" cy="50" r="25"/>
-          <path class="brand-mark__wave" d="M34 54 C40 47 44 47 50 54 C56 61 60 61 66 54 A16.5 16.5 0 0 1 34 54 Z"/>
+    <!-- 1 · Welcome -->
+    <section class="ob-screen ob-welcome" data-ob-step="welcome" aria-labelledby="ob-h-welcome">
+      <div class="ob-hero">
+        <svg class="ob-ill" viewBox="0 0 280 250" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="ob-ill-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--ob-blue)" stop-opacity=".16"/><stop offset="1" style="stop-color:var(--success)" stop-opacity=".12"/></linearGradient>
+          </defs>
+          <circle cx="140" cy="122" r="112" fill="url(#ob-ill-g)"/>
+          <circle style="fill:var(--ob-blue)" cx="232" cy="40" r="14" opacity=".14"/>
+          <circle style="fill:var(--success)" cx="40" cy="208" r="10" opacity=".16"/>
+          <!-- back card: a savings goal -->
+          <g transform="rotate(-7 70 150)">
+            <rect style="fill:var(--card);stroke:var(--border)" x="18" y="104" width="112" height="92" rx="16"/>
+            <circle style="stroke:var(--c-fill)" cx="48" cy="140" r="17" fill="none" stroke-width="6"/>
+            <path style="stroke:var(--success)" d="M48 123 a17 17 0 1 1 -14.7 25.5" fill="none" stroke-width="6" stroke-linecap="round"/>
+            <rect style="fill:var(--text)" x="74" y="130" width="42" height="6" rx="3" opacity=".7"/>
+            <rect style="fill:var(--muted)" x="74" y="143" width="30" height="5" rx="2.5" opacity=".5"/>
+            <rect style="fill:var(--c-fill)" x="32" y="172" width="84" height="6" rx="3"/>
+            <rect style="fill:var(--success)" x="32" y="172" width="58" height="6" rx="3" opacity=".8"/>
+          </g>
+          <!-- back card: bills -->
+          <g transform="rotate(6 212 160)">
+            <rect style="fill:var(--card);stroke:var(--border)" x="156" y="118" width="108" height="86" rx="16"/>
+            <rect style="fill:var(--c-fill)" x="170" y="132" width="24" height="26" rx="6"/>
+            <rect style="fill:var(--muted)" x="177" y="137" width="10" height="4" rx="2" opacity=".6"/>
+            <rect style="fill:var(--text)" x="175" y="145" width="14" height="8" rx="2" opacity=".6"/>
+            <rect style="fill:var(--text)" x="202" y="136" width="46" height="6" rx="3" opacity=".7"/>
+            <rect style="fill:var(--muted)" x="202" y="148" width="30" height="5" rx="2.5" opacity=".5"/>
+            <rect style="fill:var(--border)" x="170" y="172" width="80" height="1"/>
+            <rect style="fill:var(--muted)" x="170" y="182" width="52" height="5" rx="2.5" opacity=".5"/>
+            <rect style="fill:var(--text)" x="232" y="181" width="18" height="6" rx="3" opacity=".6"/>
+          </g>
+          <!-- front card: the year's spending -->
+          <rect style="fill:var(--card);stroke:var(--border)" x="62" y="40" width="156" height="128" rx="20"/>
+          <rect style="fill:var(--muted)" x="80" y="58" width="58" height="5" rx="2.5" opacity=".55"/>
+          <text style="fill:var(--text)" x="80" y="90" font-size="24" font-weight="700" font-family="-apple-system,system-ui,sans-serif" letter-spacing="-.5">$68,420</text>
+          <rect style="fill:var(--success)" x="80" y="98" width="70" height="5" rx="2.5" opacity=".75"/>
+          <g style="fill:var(--ob-bar)">
+            <rect x="80" y="134" width="8" height="16" rx="2"/><rect x="91" y="130" width="8" height="20" rx="2"/><rect x="102" y="128" width="8" height="22" rx="2"/>
+            <rect x="113" y="133" width="8" height="17" rx="2"/><rect x="124" y="129" width="8" height="21" rx="2"/><rect x="135" y="131" width="8" height="19" rx="2"/>
+            <rect x="146" y="124" width="8" height="26" rx="2"/><rect x="157" y="130" width="8" height="20" rx="2"/><rect x="168" y="132" width="8" height="18" rx="2"/>
+            <rect x="179" y="128" width="8" height="22" rx="2"/><rect x="190" y="126" width="8" height="24" rx="2"/>
+          </g>
+          <rect style="fill:var(--ob-blue)" x="201" y="114" width="8" height="36" rx="2"/>
+          <!-- lock badge: stays on this device -->
+          <g transform="translate(196 22)">
+            <circle style="fill:var(--card);stroke:var(--border)" cx="16" cy="16" r="16"/>
+            <rect style="fill:var(--ob-blue)" x="9" y="15" width="14" height="11" rx="3"/>
+            <path style="stroke:var(--ob-blue)" d="M12 15 v-3 a4 4 0 0 1 8 0 v3" fill="none" stroke-width="2"/>
+          </g>
         </svg>
-        <span class="ob-wordmark-text">Kelda Finance</span>
       </div>
-      <p class="ob-tagline" id="ob-tagline">Your finances, clear and in one place.</p>
-
-      <nav class="ob-steps" aria-label="Setup progress">
-        <div class="ob-step">
-          <div class="ob-step-track">
-            <div class="ob-step-circle active" id="step-circle-1"><span aria-hidden="true">1</span></div>
-            <div class="ob-step-line" id="step-line-1"></div>
-          </div>
-          <div class="ob-step-content"><div class="ob-step-label active" id="step-label-1">You</div></div>
-        </div>
-        <div class="ob-step">
-          <div class="ob-step-track">
-            <div class="ob-step-circle" id="step-circle-2"><span aria-hidden="true">2</span></div>
-            <div class="ob-step-line" id="step-line-2"></div>
-          </div>
-          <div class="ob-step-content"><div class="ob-step-label" id="step-label-2">Your profile</div></div>
-        </div>
-        <div class="ob-step">
-          <div class="ob-step-track">
-            <div class="ob-step-circle" id="step-circle-3"><span aria-hidden="true">3</span></div>
-            <div class="ob-step-line" id="step-line-3"></div>
-          </div>
-          <div class="ob-step-content"><div class="ob-step-label" id="step-label-3">Your accounts</div></div>
-        </div>
-        <div class="ob-step">
-          <div class="ob-step-track">
-            <div class="ob-step-circle" id="step-circle-4"><span aria-hidden="true">4</span></div>
-          </div>
-          <div class="ob-step-content"><div class="ob-step-label" id="step-label-4">Security</div></div>
-        </div>
-      </nav>
-
-      <!-- Dashboard preview -->
-      <div class="ob-preview-wrap">
-        <div class="ob-preview-eyebrow">Your dashboard</div>
-        <div class="ob-preview-sub">This is what you're building</div>
-        <div class="ob-preview-card" id="preview-card">
-
-          <div class="ob-preview-variant active" id="preview-starter">
-            <div class="ob-preview-label">Balance</div>
-            <div class="ob-preview-amount">$——</div>
-            <div class="ob-preview-bar-wrap">
-              <div class="ob-preview-bar-label">Groceries</div>
-              <div class="ob-preview-bar" style="background:var(--green);width:62%"></div>
-              <div class="ob-preview-bar-label">Bills</div>
-              <div class="ob-preview-bar" style="background:var(--amber);width:84%"></div>
-              <div class="ob-preview-bar-label">Dining</div>
-              <div class="ob-preview-bar" style="background:var(--pink);width:40%"></div>
-            </div>
-            <div class="ob-preview-tx"><div class="ob-preview-dot" style="background:var(--green)"></div><div class="ob-preview-line" style="width:60%"></div></div>
-            <div class="ob-preview-tx"><div class="ob-preview-dot" style="background:var(--pink)"></div><div class="ob-preview-line" style="width:45%"></div></div>
-            <div class="ob-preview-tx"><div class="ob-preview-dot" style="background:var(--green)"></div><div class="ob-preview-line" style="width:70%"></div></div>
-          </div>
-
-          <div class="ob-preview-variant" id="preview-household">
-            <div class="ob-preview-label">Net Worth</div>
-            <div class="ob-preview-amount">$——</div>
-            <div class="ob-preview-bar-label ob-pv-lbl--mb3">Mortgage equity</div>
-            <div class="ob-pv-equity"></div>
-            <div class="ob-preview-bar-wrap">
-              <div class="ob-preview-bar-label">Budget used</div>
-              <div class="ob-preview-bar" style="background:var(--pink);width:55%"></div>
-              <div class="ob-preview-bar-label">Bills pending</div>
-              <div class="ob-preview-bar" style="background:var(--amber);width:70%"></div>
-            </div>
-            <div class="ob-preview-tx"><div class="ob-preview-dot" style="background:var(--green)"></div><div class="ob-preview-line" style="width:65%"></div></div>
-            <div class="ob-preview-tx"><div class="ob-preview-dot" style="background:var(--pink)"></div><div class="ob-preview-line" style="width:50%"></div></div>
-          </div>
-
-          <div class="ob-preview-variant" id="preview-full">
-            <div class="ob-preview-label">Net Worth</div>
-            <div class="ob-preview-amount ob-pv-amt--sm">$——</div>
-            <div class="ob-pv-ring">
-              <div class="ob-pv-ring-half"></div>
-            </div>
-            <div class="ob-preview-bar-label">Super</div>
-            <div class="ob-preview-bar" style="background:var(--amber);width:45%"></div>
-            <div class="ob-preview-bar-label ob-pv-lbl--mt4">Investments</div>
-            <div class="ob-preview-bar" style="background:var(--green);width:62%"></div>
-            <div class="ob-preview-tx ob-pv-tx--mt8"><div class="ob-preview-dot" style="background:var(--amber)"></div><div class="ob-preview-line" style="width:55%"></div></div>
-          </div>
-
-        </div>
+      <h1 class="ob-h" id="ob-h-welcome" tabindex="-1">Kelda</h1>
+      <p class="ob-p">Your money, one clear view. See the year at a glance: what you spent, what’s due and how your goals are going.</p>
+      <ul class="ob-trust">
+        <li>Stays on this device</li><li>No bank logins</li><li>You choose what to add</li>
+      </ul>
+      <div class="ob-actions">
+        <button class="c-btn pri ob-pri" type="button" onclick="obStart()">Get started</button>
+        <button class="c-link ob-sec" type="button" id="ob-restore-link" onclick="document.getElementById('ob-restore-file').click()">Restore a backup</button>
+        <input type="file" id="ob-restore-file" accept=".json,application/json" hidden onchange="obRestoreBackup(event)"/>
       </div>
-    </aside>
+    </section>
 
-    <!-- ═══ RIGHT PANEL ═══ -->
-    <main class="ob-right">
-
-      <!-- 1 — Welcome -->
-      <div class="ob-panel active" id="panel-welcome">
-        <div class="ob-welcome-inner">
-          <div class="ob-welcome-icon"><svg class="brand-mark ob-welcome-icon__mark" viewBox="16 16 68 68" aria-hidden="true" focusable="false">
-            <circle class="brand-mark__ring" cx="50" cy="50" r="25"/>
-            <path class="brand-mark__wave" d="M34 54 C40 47 44 47 50 54 C56 61 60 61 66 54 A16.5 16.5 0 0 1 34 54 Z"/>
-          </svg></div>
-          <h1 class="ob-h1" tabindex="-1">Welcome to<br>Kelda Finance</h1>
-          <p class="ob-sub ob-sub--mt10">Your finances, clear and in one place. Takes about 90 seconds to set up.</p>
-          <button class="ob-btn-primary" onclick="obGoTo('panel-name')">Get started →</button>
-          <button class="ob-link" id="ob-restore-link" onclick="document.getElementById('ob-restore-file').click()">Already set up? Restore from backup</button>
-          <input type="file" id="ob-restore-file" accept=".json,application/json" class="ob-file-input" onchange="obRestoreBackup(event)"/>
+    <!-- 2 · You -->
+    <section class="ob-screen" data-ob-step="you" aria-labelledby="ob-h-you" hidden>
+      <button class="c-link ob-back" type="button" onclick="obBack()"><span aria-hidden="true">‹</span> Back</button>
+      <h2 class="ob-h" id="ob-h-you" tabindex="-1">What should we call you?</h2>
+      <p class="ob-p">Just your first name.</p>
+      <form class="ob-form" onsubmit="event.preventDefault();obSubmitYou()" novalidate>
+        <div class="c-field">
+          <label for="ob-name">First name</label>
+          <input id="ob-name" type="text" maxlength="40" autocomplete="given-name" aria-describedby="ob-name-err" required/>
+          <span class="ob-err" id="ob-name-err" role="alert"></span>
         </div>
+        <div class="ob-switch-row">
+          <span id="ob-partner-lbl">Share Kelda with a partner</span>
+          <button class="ob-switch" id="ob-partner-switch" type="button" role="switch" aria-checked="false" aria-labelledby="ob-partner-lbl" onclick="obTogglePartner()"><i></i></button>
+        </div>
+        <div class="c-field" id="ob-partner-wrap" hidden>
+          <label for="ob-partner-name">Their first name</label>
+          <input id="ob-partner-name" type="text" maxlength="40" autocomplete="off" aria-describedby="ob-partner-err"/>
+          <span class="ob-err" id="ob-partner-err" role="alert"></span>
+        </div>
+        <p class="c-note">They get their own PIN and a Joint view. You can add them later in Settings.</p>
+        <div class="ob-actions">
+          <button class="c-btn pri ob-pri" type="submit">Continue</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 3 · PIN -->
+    <section class="ob-screen" data-ob-step="pin" aria-labelledby="ob-h-pin" hidden>
+      <button class="c-link ob-back" type="button" onclick="obBack()"><span aria-hidden="true">‹</span> Back</button>
+      <h2 class="ob-h" id="ob-h-pin" tabindex="-1">Choose a PIN</h2>
+      <p class="ob-p">It locks Kelda on this device. It doesn’t encrypt your data, so keep the phone locked too.</p>
+      <div class="ob-pin-dots" id="ob-pin-dots" role="img" aria-label="0 of 4 digits entered"></div>
+      <p class="ob-pin-lbl" id="ob-pin-label" aria-live="polite">Tap four numbers, or type them</p>
+      <p class="ob-err ob-err--c" id="ob-pin-err" role="alert"></p>
+      <div class="ob-keypad" id="ob-keypad" role="group" aria-label="PIN keypad">
+        <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+        <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+        <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+        <span></span><button type="button" data-k="0">0</button><button type="button" class="ob-del" id="ob-del" aria-label="Delete last digit">⌫</button>
       </div>
+    </section>
 
-      <!-- 2 — Name -->
-      <div class="ob-panel" id="panel-name">
-        <div class="ob-progress-wrap">
-          <div class="ob-progress-meta"><span class="ob-progress-step">Step 1 of 4</span></div>
-          <div class="ob-progress-track"><div class="ob-progress-fill" style="width:25%"></div></div>
-        </div>
-        <button class="ob-back" onclick="obGoTo('panel-welcome')">← Back</button>
-        <h2 class="ob-h2" tabindex="-1">What should we call you?</h2>
-        <p class="ob-sub">We'll use your first name to personalise your dashboard.</p>
-        <div class="ob-field">
-          <label class="ob-label" for="inp-name">Your name</label>
-          <input class="ob-input" id="inp-name" type="text" maxlength="40" placeholder="First name" autocomplete="given-name">
-          <span class="ob-error" id="err-name"></span>
-        </div>
-        <button class="ob-btn-primary" onclick="obSubmitName()">Continue →</button>
+    <!-- 4 · First import -->
+    <section class="ob-screen" data-ob-step="import" aria-labelledby="ob-h-import" hidden>
+      <button class="c-link ob-back" type="button" onclick="obBack()"><span aria-hidden="true">‹</span> Back</button>
+      <h2 class="ob-h" id="ob-h-import" tabindex="-1">Bring in your spending</h2>
+      <p class="ob-p">Download a CSV or PDF statement from your bank’s website, then choose it here. A year of history gives the best picture.</p>
+      <div class="c-field" id="ob-acct-wrap">
+        <label for="ob-acct">Which account is this file from?</label>
+        <select id="ob-acct" onchange="obAcctChanged()"></select>
       </div>
-
-      <!-- 3 — Profile -->
-      <div class="ob-panel" id="panel-profile">
-        <div class="ob-progress-wrap">
-          <div class="ob-progress-meta"><span class="ob-progress-step">Step 2 of 4</span></div>
-          <div class="ob-progress-track"><div class="ob-progress-fill" style="width:50%"></div></div>
-        </div>
-        <button class="ob-back" onclick="obGoTo('panel-name')">← Back</button>
-        <h2 class="ob-h2" tabindex="-1">What do you want Kelda<br>to help with?</h2>
-        <p class="ob-sub">Pick the one that fits — you can always add more later.</p>
-
-        <div class="ob-profile-group" role="radiogroup" aria-label="Choose your profile">
-          <div class="ob-profile-card ob-pc--starter" id="card-starter" role="radio" aria-checked="false" tabindex="0"
-               onclick="obSelectProfile('starter')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();obSelectProfile('starter')}">
-            <div class="ob-profile-card-top">
-              <div class="ob-profile-icon"><i class="ti ti-seedling"></i></div>
-              <div class="ob-profile-text">
-                <div class="ob-profile-headline">Track my spending</div>
-                <div class="ob-profile-subline">Budgets, bills, and savings goals — nothing extra.</div>
-              </div>
-              <div class="ob-profile-check" id="check-starter"></div>
-            </div>
-            <div class="ob-profile-pills">
-              <span class="ob-profile-pill">Spending</span><span class="ob-profile-pill">Budgets</span>
-              <span class="ob-profile-pill">Bills</span><span class="ob-profile-pill">Goals</span>
-            </div>
-          </div>
-
-          <div class="ob-profile-card ob-pc--household" id="card-household" role="radio" aria-checked="false" tabindex="-1"
-               onclick="obSelectProfile('household')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();obSelectProfile('household')}">
-            <div class="ob-profile-card-top">
-              <div class="ob-profile-icon"><i class="ti ti-home"></i></div>
-              <div class="ob-profile-text">
-                <div class="ob-profile-headline">Budget smarter</div>
-                <div class="ob-profile-subline">Household planning, mortgage, and forecasting.</div>
-              </div>
-              <div class="ob-profile-check" id="check-household"></div>
-            </div>
-            <div class="ob-profile-pills">
-              <span class="ob-profile-pill">Mortgage</span><span class="ob-profile-pill">Forecast</span>
-              <span class="ob-profile-pill">Bills</span><span class="ob-profile-pill">Goals</span>
-            </div>
-          </div>
-
-          <div class="ob-profile-card ob-pc--full" id="card-full" role="radio" aria-checked="false" tabindex="-1"
-               onclick="obSelectProfile('full')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();obSelectProfile('full')}">
-            <div class="ob-profile-card-top">
-              <div class="ob-profile-icon"><i class="ti ti-chart-bar"></i></div>
-              <div class="ob-profile-text">
-                <div class="ob-profile-headline">Full financial picture</div>
-                <div class="ob-profile-subline">Investments, super, property, tax — the complete view.</div>
-              </div>
-              <div class="ob-profile-check" id="check-full"></div>
-            </div>
-            <div class="ob-profile-pills">
-              <span class="ob-profile-pill">Investments</span><span class="ob-profile-pill">Super</span>
-              <span class="ob-profile-pill">Tax</span><span class="ob-profile-pill">Property</span>
-            </div>
-          </div>
-        </div>
-
-        <button class="ob-btn-primary" id="btn-profile-continue" disabled onclick="obSubmitProfile()">Continue →</button>
+      <div class="c-field" id="ob-newacct-wrap" hidden>
+        <span class="ob-type-lbl" id="ob-type-lbl">What kind of account is it?</span>
+        <div class="ob-chips" id="ob-types" role="radiogroup" aria-labelledby="ob-type-lbl"></div>
+        <label for="ob-newacct" id="ob-newacct-lbl">Name the new account</label>
+        <input id="ob-newacct" type="text" maxlength="30" autocomplete="off"/>
       </div>
-
-      <!-- 4a — Accounts (starter) -->
-      <div class="ob-panel" id="panel-accounts-starter">
-        <div class="ob-progress-wrap">
-          <div class="ob-progress-meta"><span class="ob-progress-step">Step 3 of 4</span></div>
-          <div class="ob-progress-track"><div class="ob-progress-fill" style="width:75%"></div></div>
-        </div>
-        <button class="ob-back" onclick="obGoTo('panel-profile')">← Back</button>
-        <h2 class="ob-h2" tabindex="-1">Set up your accounts</h2>
-        <p class="ob-sub">Just labels — no bank details or logins needed.</p>
-        <div class="ob-field">
-          <label class="ob-label">How many accounts?</label>
-          <div class="ob-count-grid">
-            <div class="ob-count-tile" onclick="obSelectCount(this,1)">1</div>
-            <div class="ob-count-tile selected" onclick="obSelectCount(this,2)">2</div>
-            <div class="ob-count-tile" onclick="obSelectCount(this,3)">3</div>
-            <div class="ob-count-tile" onclick="obSelectCount(this,4)">4+</div>
-          </div>
-        </div>
-        <div id="account-cards-starter"></div>
-        <button class="ob-btn-primary" onclick="obSubmitAccounts('starter')">Continue →</button>
+      <button class="ob-drop" type="button" onclick="obPickFile()"><b>Choose a bank file</b>CSV or PDF</button>
+      <input type="file" id="ob-file" accept=".csv,.txt,.pdf,text/csv,application/pdf" hidden onchange="obImportFile(event)"/>
+      <p class="ob-err" id="ob-import-err" role="alert"></p>
+      <p class="c-note">Next you check the columns and the rows, and nothing is saved until you import. The file is read on this device.</p>
+      <div class="ob-actions">
+        <button class="c-link ob-sec" type="button" onclick="obSkipImport()">I’ll do this later</button>
       </div>
+    </section>
 
-      <!-- 4b — Accounts + Mortgage (household) -->
-      <div class="ob-panel" id="panel-accounts-household">
-        <div class="ob-progress-wrap">
-          <div class="ob-progress-meta"><span class="ob-progress-step">Step 3 of 4</span></div>
-          <div class="ob-progress-track"><div class="ob-progress-fill" style="width:75%"></div></div>
-        </div>
-        <button class="ob-back" onclick="obGoTo('panel-profile')">← Back</button>
-        <h2 class="ob-h2" tabindex="-1">Accounts &amp; mortgage</h2>
-        <p class="ob-sub">Name your accounts, then add your mortgage details if you have one.</p>
-        <div class="ob-field">
-          <label class="ob-label">How many accounts?</label>
-          <div class="ob-count-grid">
-            <div class="ob-count-tile" onclick="obSelectCount(this,1)">1</div>
-            <div class="ob-count-tile selected" onclick="obSelectCount(this,2)">2</div>
-            <div class="ob-count-tile" onclick="obSelectCount(this,3)">3</div>
-            <div class="ob-count-tile" onclick="obSelectCount(this,4)">4+</div>
-          </div>
-        </div>
-        <div id="account-cards-household"></div>
-        <div class="ob-divider">
-          <div class="ob-divider-line"></div>
-          <span class="ob-divider-label tone-pink">Your mortgage</span>
-          <div class="ob-divider-line"></div>
-        </div>
-        <p class="ob-helper ob-mb14">Optional — rough figures are fine. You can edit this any time.</p>
-        <div class="ob-mortgage-card">
-          <div class="ob-field ob-mb14">
-            <label class="ob-label" for="mtg-lender">Lender</label>
-            <input class="ob-input" id="mtg-lender" type="text" maxlength="30" placeholder="e.g. ANZ Home Loan">
-          </div>
-          <div class="ob-two-col">
-            <div class="ob-field ob-mb0">
-              <label class="ob-label" for="mtg-balance">Approx. balance (AUD)</label>
-              <input class="ob-input mono" id="mtg-balance" type="number" inputmode="decimal" placeholder="0.00">
-            </div>
-            <div class="ob-field ob-mb0">
-              <label class="ob-label" for="mtg-payment">Monthly payment (AUD)</label>
-              <input class="ob-input mono" id="mtg-payment" type="number" inputmode="decimal" placeholder="0.00">
-            </div>
-          </div>
-        </div>
-        <button class="ob-link ob-link--left ob-mt6" onclick="obSubmitAccounts('household')">I'll skip the mortgage for now</button>
-        <button class="ob-btn-primary ob-mt16" onclick="obSubmitAccounts('household')">Continue →</button>
-      </div>
-
-      <!-- 4c — Accounts + Assets (full) -->
-      <div class="ob-panel" id="panel-accounts-full">
-        <div class="ob-progress-wrap">
-          <div class="ob-progress-meta"><span class="ob-progress-step">Step 3 of 4</span></div>
-          <div class="ob-progress-track"><div class="ob-progress-fill" style="width:75%"></div></div>
-        </div>
-        <button class="ob-back" onclick="obGoTo('panel-profile')">← Back</button>
-        <h2 class="ob-h2" tabindex="-1">Accounts &amp; assets</h2>
-        <p class="ob-sub">Name your accounts, then tell us what assets you hold.</p>
-        <div class="ob-field">
-          <label class="ob-label">How many accounts?</label>
-          <div class="ob-count-grid">
-            <div class="ob-count-tile" onclick="obSelectCount(this,1)">1</div>
-            <div class="ob-count-tile selected" onclick="obSelectCount(this,2)">2</div>
-            <div class="ob-count-tile" onclick="obSelectCount(this,3)">3</div>
-            <div class="ob-count-tile" onclick="obSelectCount(this,4)">4+</div>
-          </div>
-        </div>
-        <div id="account-cards-full"></div>
-        <div class="ob-divider">
-          <div class="ob-divider-line"></div>
-          <span class="ob-divider-label tone-amber">What do you have?</span>
-          <div class="ob-divider-line"></div>
-        </div>
-        <p class="ob-helper ob-mb14">Select all that apply — we'll set these up inside the app, no details needed now.</p>
-        <div class="ob-asset-grid ob-asset-grid--5">
-          <div class="ob-asset-tile" onclick="obToggleAsset(this,'property')"><span class="ob-asset-emoji"><i class="ti ti-home"></i></span><span class="ob-asset-label">Property</span></div>
-          <div class="ob-asset-tile" onclick="obToggleAsset(this,'equities')"><span class="ob-asset-emoji"><i class="ti ti-trending-up"></i></span><span class="ob-asset-label">Investments</span></div>
-          <div class="ob-asset-tile" onclick="obToggleAsset(this,'super')"><span class="ob-asset-emoji"><i class="ti ti-building-bank"></i></span><span class="ob-asset-label">Superannuation</span></div>
-          <div class="ob-asset-tile" onclick="obToggleAsset(this,'liabilities')"><span class="ob-asset-emoji"><i class="ti ti-credit-card"></i></span><span class="ob-asset-label">Liabilities</span></div>
-          <div class="ob-asset-tile" onclick="obToggleAsset(this,'investment-property')"><span class="ob-asset-emoji"><i class="ti ti-building"></i></span><span class="ob-asset-label">Investment property</span></div>
-        </div>
-        <button class="ob-link ob-link--left" onclick="obGoTo('panel-security')">I'll set this up later</button>
-        <button class="ob-btn-primary ob-mt16" onclick="obSubmitAccounts('full')">Continue →</button>
-      </div>
-
-      <!-- 5 — Security -->
-      <div class="ob-panel" id="panel-security">
-        <div class="ob-progress-wrap">
-          <div class="ob-progress-meta"><span class="ob-progress-step">Step 4 of 4</span></div>
-          <div class="ob-progress-track"><div class="ob-progress-fill" style="width:100%"></div></div>
-        </div>
-        <button class="ob-back" id="btn-back-security" onclick="obBackFromSecurity()">← Back</button>
-        <h2 class="ob-h2" tabindex="-1">Secure your data</h2>
-        <p class="ob-sub">Your PIN stays on this device. We never see it.</p>
-        <div class="ob-pin-section">
-          <label class="ob-label">Your PIN</label>
-          <div class="ob-pin-fields">
-            <div class="ob-field ob-mb10">
-              <input class="ob-input" id="inp-pin" type="password" maxlength="4" inputmode="numeric" placeholder="4-digit PIN" autocomplete="new-password">
-            </div>
-            <div class="ob-field">
-              <input class="ob-input" id="inp-pin-confirm" type="password" maxlength="4" inputmode="numeric" placeholder="Confirm PIN">
-              <span class="ob-error" id="err-pin"></span>
-            </div>
-          </div>
-        </div>
-        <div class="ob-divider ob-divider--tight">
-          <div class="ob-divider-line"></div>
-          <span class="ob-divider-label tone-pink">Second user</span>
-          <div class="ob-divider-line"></div>
-        </div>
-        <div class="ob-toggle-row" onclick="obToggleUser2()">
-          <div class="ob-toggle" id="user2-toggle"><div class="ob-toggle-knob"></div></div>
-          <div class="ob-toggle-label">
-            <div class="ob-toggle-main">Add a partner or family member</div>
-            <div class="ob-toggle-sub">They'll set up their own PIN when they first log in</div>
-          </div>
-        </div>
-        <div class="ob-toggle-expand" id="user2-expand">
-          <div class="ob-field ob-mt4">
-            <label class="ob-label" for="inp-user2">Their name</label>
-            <input class="ob-input" id="inp-user2" type="text" maxlength="40" placeholder="First name">
-            <span class="ob-error" id="err-user2"></span>
-          </div>
-        </div>
-        <button class="ob-btn-primary ob-mt20" onclick="obSubmitSecurity()">Let's go →</button>
-      </div>
-
-    </main>
-  </div>
-
-  <!-- Celebration / recap overlay -->
-  <div class="ob-celebration" id="ob-celebration">
-    <div class="ob-recap" id="recap-card"><!-- filled by obBuildRecap() --></div>
+    <div class="ob-dots" id="ob-dots" role="img" aria-label="Step 1 of 4"><i class="on"></i><i></i><i></i><i></i></div>
   </div>
 </div><!-- /#onboarding-overlay -->
 
@@ -1019,45 +520,15 @@ window.addEventListener('unhandledrejection',function(e){
 
           <div class="kl-foot">
             <button class="kl-link" id="kl-forgot" type="button" aria-expanded="false" aria-controls="kl-forgot-panel">Forgot PIN?</button>
-            <div class="kl-biom-hint"><i class="ti ti-lock"></i> PIN secured on this device</div>
+            <div class="kl-biom-hint"><i class="ti ti-lock"></i> The PIN locks the screen. Your data stays on this device</div>
           </div>
 
           <div class="kl-forgot-panel" id="kl-forgot-panel">
-            <strong id="kl-forgot-head">No cloud account means no email reset.</strong>
+            <strong id="kl-forgot-head">Kelda has no online account, so there’s no email reset.</strong>
             <span id="kl-forgot-body"></span>
           </div>
 
           <div class="kl-switch" id="kl-switch"><!-- rendered by login.js when 2+ profiles --></div>
-        </div>
-
-        <!-- Screen 3: post-unlock welcome / data health -->
-        <div id="kl-screen-welcome" style="display:none">
-          <div class="kl-welcome-title" id="kl-welcome-title">Welcome back 👋</div>
-          <div class="kl-welcome-sub">A quick health check before you dive in</div>
-
-          <div class="kl-insight" id="kl-backup-card">
-            <div class="kl-insight-left">
-              <div class="kl-insight-icon" id="kl-backup-icon" aria-hidden="true"><i class="ti ti-device-floppy"></i></div>
-              <div>
-                <div class="kl-insight-label">Full backup</div>
-                <div class="kl-insight-meta" id="kl-backup-meta">—</div>
-              </div>
-            </div>
-            <button class="btn btn-ghost btn-sm" id="kl-backup-action" type="button">Export now</button>
-          </div>
-
-          <div class="kl-insight" id="kl-csv-card">
-            <div class="kl-insight-left">
-              <div class="kl-insight-icon" id="kl-csv-icon" aria-hidden="true"><i class="ti ti-download"></i></div>
-              <div>
-                <div class="kl-insight-label">CSV import</div>
-                <div class="kl-insight-meta" id="kl-csv-meta">—</div>
-              </div>
-            </div>
-            <button class="btn btn-ghost btn-sm" id="kl-csv-action" type="button">Import now</button>
-          </div>
-
-          <button class="btn btn-primary kl-continue" id="kl-continue" type="button">Continue to Dashboard →</button>
         </div>
 
       </div>
@@ -1068,8 +539,6 @@ window.addEventListener('unhandledrejection',function(e){
   <button class="kl-version" id="kl-version" type="button" onclick="wnOpenSheet()"></button>
 </div>
 
-<!-- SETUP WIZARD (shown on first run, before login) -->
-<div id="wizard-screen"></div>
 
 <!-- SIDEBAR -->
 <nav id="nav" aria-label="Main navigation">
@@ -1092,7 +561,7 @@ window.addEventListener('unhandledrejection',function(e){
     <div class="nav-glabel">Core Features</div>
     <a class="nav-item active" id="n-dashboard" onclick="go('dashboard')" aria-current="page"><span class="ni"><i class="ti ti-home"></i></span><span class="nav-lbl">My Dashboard</span></a>
     <a class="nav-item" id="n-quickstart" onclick="go('quickstart')"><span class="ni"><i class="ti ti-rocket"></i></span><span class="nav-lbl">Quick Start</span></a>
-    <a class="nav-item" id="n-transactions" onclick="go('transactions')"><span class="ni"><i class="ti ti-credit-card"></i></span><span class="nav-lbl">Transactions</span></a>
+    <a class="nav-item" id="n-transactions" onclick="go('transactions')"><span class="ni"><i class="ti ti-credit-card"></i></span><span class="nav-lbl">Spending</span></a>
     <a class="nav-item" id="n-cash" onclick="go('cash')"><span class="ni"><i class="ti ti-building-bank"></i></span><span class="nav-lbl">Bank Accounts</span></a>
     <a class="nav-item" id="n-bva" onclick="go('bva')"><span class="ni"><i class="ti ti-chart-bar"></i></span><span class="nav-lbl">Budget</span></a>
     <a class="nav-item" id="n-goals" onclick="go('goals')"><span class="ni"><i class="ti ti-target"></i></span><span class="nav-lbl">Goals</span></a>
@@ -1430,7 +899,7 @@ window.addEventListener('unhandledrejection',function(e){
       <!-- Cash Flow Trend -->
       <div class="card">
         <div class="tile-hd ins-tile-hd ins-tile-hd--tight">
-          <div class="section-label section-label--flush"><i class="ti ti-trending-up"></i> Cash Flow — Last 12 Months</div>
+          <div class="section-label section-label--flush"><i class="ti ti-trending-up"></i> Cash Flow — Last 6 Months</div>
           <a href="#" onclick="go('transactions');return false;" class="tile-link">View transactions →</a>
         </div>
         <div class="db-chart-fill"><canvas id="ins-cashflow-chart"></canvas></div>
@@ -1530,12 +999,15 @@ window.addEventListener('unhandledrejection',function(e){
 
   <!-- ═══ TRANSACTIONS ═══ -->
   <div class="page" id="page-transactions">
+    <div id="spend-calm" class="calm sp" hidden></div>
+    <div id="tx-classic">
     <div class="page-title">Income & Expenses</div>
     <div class="page-sub" id="tx-page-sub">Log and review your transactions</div>
     <div id="how-to-transactions"></div>
     <div class="tx-actions">
       <button class="btn btn-primary" onclick="openTxModal()"><i class="ti ti-plus"></i> Add Transaction</button>
       <button class="btn btn-ghost" onclick="go('upload')"><i class="ti ti-upload"></i> Upload Transactions</button>
+      <button class="btn btn-ghost" onclick="spClassic(false)"><i class="ti ti-sparkles"></i> Try the new Spending page</button>
     </div>
 
     <div class="card">
@@ -1564,11 +1036,7 @@ window.addEventListener('unhandledrejection',function(e){
         </select>
         <select id="tx-filter-account" onchange="renderTx()">
           <option value="">All Accounts</option>
-          <option value="offset">Offset Account</option>
-          <option value="home">Home Transaction</option>
-          <option value="brenton" data-profile-name="brenton" data-label-suffix=" Savings">Profile 1 Savings</option>
-          <option value="shelley" data-profile-name="shelley" data-label-suffix=" Savings">Profile 2 Savings</option>
-          <option value="joint">Joint / Other</option>
+          <!-- Bank Accounts, filled in by transactions.js -->
         </select>
         <input type="text" id="tx-filter-search" placeholder="Search merchant / description..."
           oninput="txSearchInput()"/>
@@ -1589,6 +1057,7 @@ window.addEventListener('unhandledrejection',function(e){
         <div class="empty" id="tx-empty" style="display:none"><div class="ei"><i class="ti ti-cash-off"></i></div><p>No transactions yet.</p></div>
       </div>
     </div>
+      </div>
   </div>
 
   <!-- ═══ ADD TRANSACTION MODAL ═══ -->
@@ -1637,11 +1106,7 @@ window.addEventListener('unhandledrejection',function(e){
         <div><label class="lbl">Account</label>
           <select id="tx-account">
             <option value="">— Select Account —</option>
-            <option value="offset">Offset Account</option>
-            <option value="home">Home Transaction</option>
-            <option value="brenton" data-profile-name="brenton" data-label-suffix=" Savings">Profile 1 Savings</option>
-            <option value="shelley" data-profile-name="shelley" data-label-suffix=" Savings">Profile 2 Savings</option>
-            <option value="joint">Joint / Other</option>
+          <!-- Bank Accounts, filled in by transactions.js -->
           </select>
         </div>
         <div><label class="lbl">Description / Notes</label><input type="text" id="tx-desc" placeholder="Optional notes..."/></div>
@@ -1676,6 +1141,8 @@ window.addEventListener('unhandledrejection',function(e){
 
   <!-- ═══ BILLS ═══ -->
   <div class="page" id="page-bills">
+    <div id="bills-calm" class="calm bl-c" hidden></div>
+    <div id="bills-classic">
     <div class="bl-page-header">
       <div>
         <div class="page-title">Bills</div>
@@ -1687,6 +1154,7 @@ window.addEventListener('unhandledrejection',function(e){
           <div class="notif-dot" id="bl-review-dot">0</div>
         </button>
         <button class="bl-icon-action" id="bl-remind-btn" title="Reminder settings" aria-label="Bill reminder settings" onclick="blOpenRemindersModal()"><i class="ti ti-bell"></i></button>
+        <button class="btn btn-ghost btn-sm btn--pill" onclick="blcClassic(false)"><i class="ti ti-sparkles"></i> Try the new Bills page</button>
         <button class="btn btn-primary btn-sm btn--pill" onclick="blOpenAddModal()">＋ Add Bill</button>
       </div>
     </div>
@@ -1840,14 +1308,21 @@ window.addEventListener('unhandledrejection',function(e){
     <div class="bl-panel" id="bl-panel-subs" role="tabpanel" style="display:none">
       <div id="bl-subs-content"></div>
     </div>
+    </div>
   </div>
 
   <!-- ═══ GOALS ═══ -->
   <div class="page" id="page-goals">
+    <div id="goals-calm" class="calm gl-c" hidden></div>
+    <div id="goals-classic">
     <div class="page-title">Savings Goals</div>
     <div class="page-sub">Track progress toward your financial targets</div>
     <div id="how-to-goals"></div>
+    <div class="tx-actions">
+      <button class="btn btn-ghost" onclick="glClassic(false)"><i class="ti ti-sparkles"></i> Try the new Goals page</button>
+    </div>
     <div id="goals-content"></div>
+    </div>
   </div>
 
   <!-- ═══ MORTGAGE ═══ -->
@@ -2059,6 +1534,8 @@ window.addEventListener('unhandledrejection',function(e){
   </div>
 
   <div class="page" id="page-cash">
+    <div id="cash-calm" class="calm ct-c" hidden></div>
+    <div id="cash-classic">
     <div class="page-title">Accounts</div>
     <div class="page-sub">Record your account closing balances each month — update any time, not just month-end</div>
 
@@ -2112,7 +1589,10 @@ window.addEventListener('unhandledrejection',function(e){
     <!-- Add Account / manage bar -->
     <div class="ct-manage-bar">
       <div id="ct-account-count" class="ct-account-count"></div>
-      <button class="btn btn-primary btn-sm" onclick="ctShowAddAccountForm()" id="ct-add-acct-btn">+ Add Account</button>
+      <span class="ct-manage-btns">
+        <button class="btn btn-ghost btn-sm" onclick="ctcClassic(false)"><i class="ti ti-sparkles"></i> Try the new Bank accounts page</button>
+        <button class="btn btn-primary btn-sm" onclick="ctShowAddAccountForm()" id="ct-add-acct-btn">+ Add Account</button>
+      </span>
     </div>
 
     <!-- Inline add-account form (hidden by default) -->
@@ -2191,6 +1671,7 @@ window.addEventListener('unhandledrejection',function(e){
       <div class="chart-box"><canvas id="ct-chart"></canvas></div>
       <div class="ct-net-wrap"><div class="section-label">Latest Month Net Position</div><div id="ct-net"></div></div>
     </div>
+    </div><!-- /cash-classic -->
   </div>
 
   <!-- ═══ INSURANCE ═══ -->
@@ -2263,18 +1744,19 @@ window.addEventListener('unhandledrejection',function(e){
             <div><div class="li-hd-name" data-profile-label="brenton">Profile 1</div><div class="li-hd-sub">Life Insurance Needs</div></div>
           </div>
           <div class="li-card-body">
-            <div class="li-ass-row"><label>Annual Income (AUD)</label><input type="number" id="li-b-income" placeholder="120000" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Years of Income to Replace</label><input type="number" id="li-b-years" placeholder="25" min="1" max="40" oninput="calcLifeNeeds()" inputmode="numeric"/></div>
-            <div class="li-ass-row"><label>Outstanding Debts (AUD)</label><input type="number" id="li-b-debts" placeholder="0" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Mortgage Balance (AUD)</label><input type="number" id="li-b-mortgage" placeholder="550000" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Education / Future Costs (AUD)</label><input type="number" id="li-b-education" placeholder="0" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Funeral / Final Expenses (AUD)</label><input type="number" id="li-b-funeral" value="15000" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Existing Super / Savings (AUD)</label><input type="number" id="li-b-assets" placeholder="185000" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Existing Life Cover in Super (AUD)</label><input type="number" id="li-b-existing" placeholder="0" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Annual Income (AUD)</label><input type="number" id="li-b-income" placeholder="120000" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Years of Income to Replace</label><input type="number" id="li-b-years" placeholder="25" min="1" max="40" oninput="liNeedsChanged()" inputmode="numeric"/></div>
+            <div class="li-ass-row"><label>Outstanding Debts (AUD)</label><input type="number" id="li-b-debts" placeholder="0" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Mortgage Balance (AUD)</label><input type="number" id="li-b-mortgage" placeholder="550000" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Share of Mortgage to Cover (%)</label><input type="number" id="li-b-mortshare" placeholder="50" min="0" max="100" step="5" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Education / Future Costs (AUD)</label><input type="number" id="li-b-education" placeholder="0" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Funeral / Final Expenses (AUD)</label><input type="number" id="li-b-funeral" value="15000" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Existing Super / Savings (AUD)</label><input type="number" id="li-b-assets" placeholder="185000" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Existing Life Cover in Super (AUD)</label><input type="number" id="li-b-existing" placeholder="0" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
             <div class="li-subhd">Existing TPD &amp; Income Protection</div>
-            <div class="li-ass-row"><label>Existing TPD Cover (AUD)</label><input type="number" id="li-b-exist-tpd" placeholder="0" step="10000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Existing IP Monthly Benefit (AUD/mo)</label><input type="number" id="li-b-exist-ip" placeholder="0" step="500" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Current Age</label><input type="number" id="li-b-age" placeholder="40" min="18" max="70" oninput="calcLifeNeeds()" inputmode="numeric"/></div>
+            <div class="li-ass-row"><label>Existing TPD Cover (AUD)</label><input type="number" id="li-b-exist-tpd" placeholder="0" step="10000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Existing IP Monthly Benefit (AUD/mo)</label><input type="number" id="li-b-exist-ip" placeholder="0" step="500" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Current Age</label><input type="number" id="li-b-age" placeholder="40" min="18" max="70" oninput="liNeedsChanged()" inputmode="numeric"/></div>
             <div id="li-b-result" class="li-result"></div>
           </div>
         </div>
@@ -2285,18 +1767,19 @@ window.addEventListener('unhandledrejection',function(e){
             <div><div class="li-hd-name" data-profile-label="shelley">Profile 2</div><div class="li-hd-sub">Life Insurance Needs</div></div>
           </div>
           <div class="li-card-body">
-            <div class="li-ass-row"><label>Annual Income (AUD)</label><input type="number" id="li-s-income" placeholder="95000" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Years of Income to Replace</label><input type="number" id="li-s-years" placeholder="25" min="1" max="40" oninput="calcLifeNeeds()" inputmode="numeric"/></div>
-            <div class="li-ass-row"><label>Outstanding Debts (AUD)</label><input type="number" id="li-s-debts" placeholder="0" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Mortgage Balance (AUD)</label><input type="number" id="li-s-mortgage" placeholder="550000" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Education / Future Costs (AUD)</label><input type="number" id="li-s-education" placeholder="0" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Funeral / Final Expenses (AUD)</label><input type="number" id="li-s-funeral" value="15000" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Existing Super / Savings (AUD)</label><input type="number" id="li-s-assets" placeholder="120000" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Existing Life Cover in Super (AUD)</label><input type="number" id="li-s-existing" placeholder="0" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Annual Income (AUD)</label><input type="number" id="li-s-income" placeholder="95000" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Years of Income to Replace</label><input type="number" id="li-s-years" placeholder="25" min="1" max="40" oninput="liNeedsChanged()" inputmode="numeric"/></div>
+            <div class="li-ass-row"><label>Outstanding Debts (AUD)</label><input type="number" id="li-s-debts" placeholder="0" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Mortgage Balance (AUD)</label><input type="number" id="li-s-mortgage" placeholder="550000" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Share of Mortgage to Cover (%)</label><input type="number" id="li-s-mortshare" placeholder="50" min="0" max="100" step="5" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Education / Future Costs (AUD)</label><input type="number" id="li-s-education" placeholder="0" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Funeral / Final Expenses (AUD)</label><input type="number" id="li-s-funeral" value="15000" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Existing Super / Savings (AUD)</label><input type="number" id="li-s-assets" placeholder="120000" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Existing Life Cover in Super (AUD)</label><input type="number" id="li-s-existing" placeholder="0" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
             <div class="li-subhd">Existing TPD &amp; Income Protection</div>
-            <div class="li-ass-row"><label>Existing TPD Cover (AUD)</label><input type="number" id="li-s-exist-tpd" placeholder="0" step="10000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Existing IP Monthly Benefit (AUD/mo)</label><input type="number" id="li-s-exist-ip" placeholder="0" step="500" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Current Age</label><input type="number" id="li-s-age" placeholder="38" min="18" max="70" oninput="calcLifeNeeds()" inputmode="numeric"/></div>
+            <div class="li-ass-row"><label>Existing TPD Cover (AUD)</label><input type="number" id="li-s-exist-tpd" placeholder="0" step="10000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Existing IP Monthly Benefit (AUD/mo)</label><input type="number" id="li-s-exist-ip" placeholder="0" step="500" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Current Age</label><input type="number" id="li-s-age" placeholder="38" min="18" max="70" oninput="liNeedsChanged()" inputmode="numeric"/></div>
             <div id="li-s-result" class="li-result"></div>
           </div>
         </div>
@@ -2363,7 +1846,7 @@ window.addEventListener('unhandledrejection',function(e){
 
         <!-- Projection label -->
         <div class="sp-proj-lbl">Projection Settings — balance auto-filled from accounts above when accounts are added</div>
-        <div class="super-ass-row"><label>Current Balance (AUD)</label><input type="number" id="sb-balance" placeholder="185000" step="1000" oninput="calcSuper()" inputmode="decimal"/></div>
+        <div class="super-ass-row"><label>Current Balance (AUD)</label><input type="number" id="sb-balance" placeholder="185000" step="1000" oninput="calcSuper()" onchange="superCommitSingle('brenton')" onblur="superCommitSingle('brenton')" inputmode="decimal"/></div>
         <div class="super-ass-row"><label>Current Age</label><input type="number" id="sb-age" placeholder="40" min="18" max="70" oninput="calcSuper()" inputmode="numeric"/></div>
         <div class="super-ass-row"><label>Retirement Age</label><input type="number" id="sb-retire" placeholder="67" min="50" max="80" oninput="calcSuper()" inputmode="numeric"/></div>
         <div class="super-ass-row"><label>Annual Salary (AUD)</label><input type="number" id="sb-salary" placeholder="120000" step="1000" oninput="calcSuper()" inputmode="decimal"/></div>
@@ -2425,7 +1908,7 @@ window.addEventListener('unhandledrejection',function(e){
 
         <!-- Projection label -->
         <div class="sp-proj-lbl">Projection Settings — balance auto-filled from accounts above when accounts are added</div>
-        <div class="super-ass-row"><label>Current Balance (AUD)</label><input type="number" id="ss-balance" placeholder="120000" step="1000" oninput="calcSuper()" inputmode="decimal"/></div>
+        <div class="super-ass-row"><label>Current Balance (AUD)</label><input type="number" id="ss-balance" placeholder="120000" step="1000" oninput="calcSuper()" onchange="superCommitSingle('shelley')" onblur="superCommitSingle('shelley')" inputmode="decimal"/></div>
         <div class="super-ass-row"><label>Current Age</label><input type="number" id="ss-age" placeholder="38" min="18" max="70" oninput="calcSuper()" inputmode="numeric"/></div>
         <div class="super-ass-row"><label>Retirement Age</label><input type="number" id="ss-retire" placeholder="67" min="50" max="80" oninput="calcSuper()" inputmode="numeric"/></div>
         <div class="super-ass-row"><label>Annual Salary (AUD)</label><input type="number" id="ss-salary" placeholder="95000" step="1000" oninput="calcSuper()" inputmode="decimal"/></div>
@@ -2485,6 +1968,7 @@ window.addEventListener('unhandledrejection',function(e){
         <div class="card"><div class="section-label"><i class="ti ti-building-bank"></i> Bank Balances</div><div id="assets-bank"></div></div>
         <div class="card"><div class="section-label"><i class="ti ti-briefcase"></i> Superannuation</div><div id="assets-super"></div></div>
         <div class="card"><div class="section-label"><i class="ti ti-home-2"></i> Property Equity</div><div id="assets-property"></div></div>
+        <div class="card"><div class="section-label"><i class="ti ti-trending-up"></i> Investments</div><div id="assets-equities"></div></div>
         <div class="card"><div class="section-label"><i class="ti ti-scale"></i> Liabilities</div><div id="assets-liabilities-summary"></div></div>
       </div>
 
@@ -2714,7 +2198,7 @@ window.addEventListener('unhandledrejection',function(e){
       <div class="card ex-quick" onclick="exportFullBackup()">
         <div class="ex-quick-ico"><i class="ti ti-device-floppy"></i></div>
         <div class="ex-quick-title">Full Backup</div>
-        <div class="ex-quick-desc">All data as JSON — restore on any device</div>
+        <div class="ex-quick-desc">All data, with an optional password — restore on any device</div>
         <button class="btn btn-primary btn--block"><i class="ti ti-download"></i> Download Backup</button>
       </div>
       <div class="card ex-quick" onclick="exportTransactionsCSV()">
@@ -2735,7 +2219,7 @@ window.addEventListener('unhandledrejection',function(e){
     <div class="card mb">
       <div class="section-label">↑ Restore from Backup</div>
       <p class="ex-restore-desc">
-        Upload a previously exported JSON backup file to restore all your data. This will replace your current data — make sure to export a fresh backup first. The app reloads once the restore is done.
+        Upload a previously exported JSON backup file to restore all your data. This will replace your current data — make sure to export a fresh backup first. A password-protected backup asks for its password first. The app reloads once the restore is done.
       </p>
       <div class="ex-restore-row">
         <label class="btn btn-ghost ex-file-btn">
@@ -2908,7 +2392,7 @@ window.addEventListener('unhandledrejection',function(e){
           <div class="sr-intro-ico"><i class="ti ti-robot"></i></div>
           <div>
             <div class="sr-intro-title">Auto-Learned</div>
-            <div class="sr-intro-text">Patterns the app learns when you categorise transactions. Promoted to Confirmed with one click.</div>
+            <div class="sr-intro-text">When you change a transaction’s category, Kelda saves a rule for that merchant, listed here as a Rule. Patterns learned by earlier versions show as Auto-Learned and can be confirmed with one click.</div>
           </div>
         </div>
         <div class="sr-intro-item">
@@ -2922,7 +2406,7 @@ window.addEventListener('unhandledrejection',function(e){
           <div class="sr-intro-ico"><i class="ti ti-123"></i></div>
           <div>
             <div class="sr-intro-title">Priority order</div>
-            <div class="sr-intro-text">Transfers → Confirmed Rules → High-confidence Learned → Keywords → Low-confidence Learned → Amount signal.</div>
+            <div class="sr-intro-text">Transfers → Rules (Exact, then the longest Contains) → built-in keywords. Anything else stays uncategorised for you to review.</div>
           </div>
         </div>
       </div>
@@ -3446,6 +2930,10 @@ window.addEventListener('unhandledrejection',function(e){
 <!-- Pages -->
 <script defer src="js/pages/dashboard.js"></script>
 <script defer src="js/pages/home.js"></script>
+<script defer src="js/pages/spending.js"></script>
+<script defer src="js/pages/bills-calm.js"></script>
+<script defer src="js/pages/cash-calm.js"></script>
+<script defer src="js/pages/goals-calm.js"></script>
 <script defer src="js/pages/insights.js"></script>
 <script defer src="js/pages/transactions.js"></script>
 <script defer src="js/pages/bills.js"></script>
@@ -3473,518 +2961,8 @@ window.addEventListener('unhandledrejection',function(e){
 <script defer src="js/pages/settings.js"></script>
 <script defer src="js/pages/whatsnew.js"></script>
 <script defer src="js/pages/quickstart.js"></script>
-<script defer src="js/wizard.js"></script>
 <script defer src="js/login.js"></script>
-<!-- Onboarding JS -->
-<script>
-// ══════════════════════════════════════════════════════════════
-// KELDA FINANCE — ONBOARDING FLOW (two-panel redesign)
-// First-launch only. Gated by kf_onboarding_complete in localStorage.
-// String concatenation only (no template literals) — house style.
-// ══════════════════════════════════════════════════════════════
-
-// ── State ─────────────────────────────────────────────────────
-var ob = {
-  name: '', profile: '', accountCount: 2, accounts: [],
-  user2Toggle: false, selectedAssets: []
-};
-
-var obProfileMeta = {
-  starter:   { tagline: 'Simple, clear, and always in control.',        step3: 'Your accounts',       glow: 'rgba(0,200,150,0.06)'  },
-  household: { tagline: 'Your household finances, all in one place.',    step3: 'Accounts & mortgage', glow: 'rgba(240,83,138,0.06)' },
-  full:      { tagline: 'Complete visibility over everything you own.',  step3: 'Accounts & assets',   glow: 'rgba(245,158,11,0.06)' }
-};
-var obProfileNames = { starter: 'Track my spending', household: 'Budget smarter', full: 'Full financial picture' };
-var obAssetLabels  = { 'property': 'Property', 'equities': 'Investments', 'super': 'Superannuation', 'liabilities': 'Liabilities', 'investment-property': 'Investment property' };
-
-var obAccountPanelMap = { starter: 'panel-accounts-starter', household: 'panel-accounts-household', full: 'panel-accounts-full' };
-var obAcctContainerMap = { starter: 'account-cards-starter', household: 'account-cards-household', full: 'account-cards-full' };
-var _OB_PILLS = ['Everyday','Spending','Savings','Joint','Offset','Emergency fund','Credit card','Business'];
-// No 'Joint' default: the second person is opt-in and chosen later, on the security step
-var _OB_DEFS  = ['Everyday','Savings','Emergency fund',''];
-
-// ── Simple PIN hash (kf_pin_hash — separate from cff_pins SHA-256) ──
-function obHashPin(pin) {
-  var hash = 0, str = pin + 'kf_salt_2025';
-  for (var i = 0; i < str.length; i++) { var c = str.charCodeAt(i); hash = ((hash << 5) - hash) + c; hash = hash & hash; }
-  return hash.toString();
-}
-function obShake(el) {
-  if (!el) return;
-  el.classList.add('ob-shake');
-  el.addEventListener('animationend', function _f() { el.classList.remove('ob-shake'); el.removeEventListener('animationend', _f); });
-}
-
-// ── Init ──────────────────────────────────────────────────────
-function obInit() {
-  var done = false;
-  try { done = localStorage.getItem('kf_onboarding_complete') === 'true'; } catch(e) {}
-  if (done) {
-    var ov = document.getElementById('onboarding-overlay');
-    if (ov) ov.style.display = 'none';
-    document.documentElement.removeAttribute('data-ob-active');
-    return;
-  }
-  obUpdateSteps('panel-welcome');
-  ['starter','household','full'].forEach(function(p) { obRenderAccountCards(p, 2); });
-}
-
-// ── Navigation ────────────────────────────────────────────────
-function obGoTo(panelId) {
-  var panels = document.querySelectorAll('#onboarding-overlay .ob-panel');
-  for (var i = 0; i < panels.length; i++) panels[i].classList.remove('active');
-  var target = document.getElementById(panelId);
-  if (target) {
-    target.classList.add('active');
-    var h = target.querySelector('[tabindex="-1"]');
-    if (h) setTimeout(function() { h.focus(); }, 260);
-  }
-  obUpdateSteps(panelId);
-  obUpdatePreviewBlur(panelId);
-}
-
-function obUpdateSteps(panelId) {
-  var stepMap = {
-    'panel-welcome': 0, 'panel-name': 1, 'panel-profile': 2,
-    'panel-accounts-starter': 3, 'panel-accounts-household': 3, 'panel-accounts-full': 3,
-    'panel-security': 4
-  };
-  var step = stepMap[panelId] || 0;
-  for (var i = 1; i <= 4; i++) {
-    var circle = document.getElementById('step-circle-' + i);
-    var label  = document.getElementById('step-label-' + i);
-    var line   = document.getElementById('step-line-' + i);
-    if (!circle) continue;
-    circle.classList.remove('active','complete');
-    if (label) label.classList.remove('active','complete');
-    if (line) line.classList.remove('complete');
-    if (i < step) {
-      circle.classList.add('complete'); circle.innerHTML = '<i class="ti ti-check" aria-hidden="true"></i>';
-      if (label) label.classList.add('complete');
-      if (line) line.classList.add('complete');
-    } else if (i === step) {
-      circle.classList.add('active'); circle.innerHTML = '<span aria-hidden="true">' + i + '</span>';
-      if (label) label.classList.add('active');
-    } else {
-      circle.innerHTML = '<span aria-hidden="true">' + i + '</span>';
-    }
-  }
-}
-
-function obUpdatePreviewBlur(panelId) {
-  var card = document.getElementById('preview-card');
-  if (!card) return;
-  card.className = 'ob-preview-card';
-  var blurMap = {
-    'panel-name': 'reveal-1', 'panel-profile': 'reveal-2',
-    'panel-accounts-starter': 'reveal-3', 'panel-accounts-household': 'reveal-3', 'panel-accounts-full': 'reveal-3',
-    'panel-security': 'reveal-4'
-  };
-  if (blurMap[panelId]) card.classList.add(blurMap[panelId]);
-}
-
-// ── 2 — Name ──────────────────────────────────────────────────
-function obSubmitName() {
-  var inp = document.getElementById('inp-name');
-  var val = inp.value.trim();
-  var err = document.getElementById('err-name');
-  if (!val) { err.textContent = 'Please enter your name'; obShake(inp); return; }
-  err.textContent = ''; ob.name = val; obGoTo('panel-profile');
-}
-
-// ── 3 — Profile ───────────────────────────────────────────────
-function obSelectProfile(profile) {
-  ['starter','household','full'].forEach(function(p) {
-    var card = document.getElementById('card-' + p), check = document.getElementById('check-' + p);
-    card.classList.remove('selected'); card.setAttribute('aria-checked','false'); card.tabIndex = -1; check.textContent = '';
-  });
-  var card = document.getElementById('card-' + profile), check = document.getElementById('check-' + profile);
-  card.classList.add('selected'); card.setAttribute('aria-checked','true'); card.tabIndex = 0; check.textContent = '✓';
-  ob.profile = profile;
-
-  var meta = obProfileMeta[profile];
-  if (meta) {
-    document.getElementById('ob-tagline').textContent = meta.tagline;
-    var step3 = document.getElementById('step-label-3'); if (step3) step3.textContent = meta.step3;
-    document.getElementById('ob-left').style.setProperty('--accent-glow', meta.glow);
-  }
-  var variants = document.querySelectorAll('.ob-preview-variant');
-  for (var i = 0; i < variants.length; i++) variants[i].classList.remove('active');
-  var variant = document.getElementById('preview-' + profile); if (variant) variant.classList.add('active');
-
-  document.getElementById('btn-profile-continue').disabled = false;
-  setTimeout(function() { if (ob.profile === profile) obSubmitProfile(); }, 420);
-}
-
-function obSubmitProfile() {
-  if (!ob.profile) return;
-  obRenderAccountCards(ob.profile, ob.accountCount);
-  obGoTo(obAccountPanelMap[ob.profile]);
-}
-
-// ── 4 — Account cards ─────────────────────────────────────────
-function obRenderAccountCards(profile, count) {
-  var container = document.getElementById(obAcctContainerMap[profile]);
-  if (!container) return;
-  var html = '';
-  for (var i = 0; i < count; i++) {
-    var def = _OB_DEFS[i] || '';
-    var stored = ob.accounts[i] ? ob.accounts[i] : def;
-    html += '<div class="ob-account-card">'
-          + '<div class="ob-account-num">Account ' + (i+1) + '</div>'
-          + '<label class="ob-label" for="acct-' + profile + '-' + i + '">Account ' + (i+1) + ' name</label>'
-          + '<input class="ob-input" id="acct-' + profile + '-' + i + '" type="text" maxlength="30" value="' + obEsc(stored) + '" placeholder="Account name"'
-          + ' oninput="ob.accounts[' + i + ']=this.value.trim();obClearPills(this)">'
-          + '<span class="ob-error" id="acct-err-' + profile + '-' + i + '"></span>'
-          + '<div class="ob-pills-row">';
-    for (var p = 0; p < _OB_PILLS.length; p++) {
-      var pill = _OB_PILLS[p];
-      var isSel = (stored === pill) ? ' selected' : '';
-      html += '<span class="ob-pill' + isSel + '" onclick="obPickPill(this,\'' + profile + '\',' + i + ',\'' + pill + '\')">' + pill + '</span>';
-    }
-    html += '</div></div>';
-    if (stored) ob.accounts[i] = stored;
-  }
-  container.innerHTML = html;
-}
-function obEsc(s) { return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-function obPickPill(el, profile, idx, label) {
-  var card = el.closest('.ob-account-card');
-  var pills = card.querySelectorAll('.ob-pill'); for (var i = 0; i < pills.length; i++) pills[i].classList.remove('selected');
-  el.classList.add('selected');
-  var input = document.getElementById('acct-' + profile + '-' + idx);
-  if (input) { input.value = label; ob.accounts[idx] = label; }
-}
-function obClearPills(input) {
-  var card = input.closest('.ob-account-card');
-  if (card) { var pills = card.querySelectorAll('.ob-pill'); for (var i = 0; i < pills.length; i++) pills[i].classList.remove('selected'); }
-}
-function obSelectCount(el, count) {
-  var grid = el.closest('.ob-count-grid');
-  var tiles = grid.querySelectorAll('.ob-count-tile'); for (var i = 0; i < tiles.length; i++) tiles[i].classList.remove('selected');
-  el.classList.add('selected');
-  ob.accountCount = count;
-  obRenderAccountCards(ob.profile, count);
-}
-function obSubmitAccounts(profile) {
-  var valid = true;
-  for (var i = 0; i < ob.accountCount; i++) {
-    var input = document.getElementById('acct-' + profile + '-' + i);
-    var err   = document.getElementById('acct-err-' + profile + '-' + i);
-    if (!input) continue;
-    if (!input.value.trim()) { if (err) err.textContent = 'Please name this account'; obShake(input); valid = false; }
-    else { if (err) err.textContent = ''; ob.accounts[i] = input.value.trim(); }
-  }
-  if (valid) obGoTo('panel-security');
-}
-
-// ── Asset tiles (full) ────────────────────────────────────────
-function obToggleAsset(el, key) {
-  el.classList.toggle('selected');
-  var idx = ob.selectedAssets.indexOf(key);
-  if (idx > -1) ob.selectedAssets.splice(idx, 1); else ob.selectedAssets.push(key);
-}
-
-// ── 5 — Security ──────────────────────────────────────────────
-var obUser2Open = false;
-function obToggleUser2() {
-  obUser2Open = !obUser2Open;
-  document.getElementById('user2-toggle').classList.toggle('on', obUser2Open);
-  document.getElementById('user2-expand').classList.toggle('open', obUser2Open);
-  ob.user2Toggle = obUser2Open;
-}
-function obBackFromSecurity() { obGoTo(obAccountPanelMap[ob.profile] || 'panel-accounts-starter'); }
-
-function obSubmitSecurity() {
-  var pin = document.getElementById('inp-pin').value;
-  var confirm = document.getElementById('inp-pin-confirm').value;
-  var err = document.getElementById('err-pin');
-  if (!/^\d{4}$/.test(pin)) { err.textContent = 'PIN must be 4 digits'; obShake(document.getElementById('inp-pin')); return; }
-  if (pin !== confirm) { err.textContent = 'PINs don\'t match — try again'; document.getElementById('inp-pin-confirm').value = ''; obShake(document.getElementById('inp-pin-confirm')); return; }
-  if (obUser2Open) {
-    var u2 = document.getElementById('inp-user2').value.trim();
-    if (!u2) { document.getElementById('err-user2').textContent = 'Please enter their name'; obShake(document.getElementById('inp-user2')); return; }
-    document.getElementById('err-user2').textContent = '';
-  }
-  err.textContent = '';
-  ob._pin = pin;
-  obCelebrate();
-}
-
-// ── Helpers for recap/persistence ─────────────────────────────
-function obGetAccountNames() {
-  var arr = [];
-  for (var i = 0; i < ob.accountCount; i++) {
-    var nm = (ob.accounts[i] && ob.accounts[i].trim()) || _OB_DEFS[i] || ('Account ' + (i + 1));
-    arr.push(nm);
-  }
-  return arr;
-}
-function obGetMortgage() {
-  var lender = ((document.getElementById('mtg-lender') || {}).value || '').trim();
-  var bal = parseFloat((document.getElementById('mtg-balance') || {}).value);
-  var pay = parseFloat((document.getElementById('mtg-payment') || {}).value);
-  if (!lender && isNaN(bal) && isNaN(pay)) return null;
-  return { lender: lender || 'Home loan', balance: isNaN(bal) ? 0 : bal, payment: isNaN(pay) ? 0 : pay };
-}
-function obGetUser2() {
-  var nm = ((document.getElementById('inp-user2') || {}).value || '').trim();
-  return (ob.user2Toggle && nm) ? nm : '';
-}
-
-// ── Recap card ────────────────────────────────────────────────
-function obBuildRecap() {
-  var names = obGetAccountNames();
-  var u2 = obGetUser2();
-  var items = [];
-  items.push({ ic: '<i class="ti ti-user-check"></i>', label: obProfileNames[ob.profile] || 'Your profile', sub: 'Your dashboard is tailored to this' });
-  items.push({ ic: '<i class="ti ti-check"></i>', label: names.length + (names.length === 1 ? ' account' : ' accounts') + ' added', sub: names.join(' · ') });
-  if (ob.profile === 'household') {
-    var m = obGetMortgage();
-    if (m) items.push({ ic: '<i class="ti ti-check"></i>', label: 'Mortgage tracked', sub: m.lender + (m.balance ? ' · ' + fmtWhole(m.balance) : '') });
-  } else if (ob.profile === 'full' && ob.selectedAssets.length) {
-    var labels = ob.selectedAssets.map(function(k) { return obAssetLabels[k] || k; });
-    items.push({ ic: '<i class="ti ti-check"></i>', label: ob.selectedAssets.length + ' asset types tracked', sub: labels.join(' · ') });
-  }
-  items.push({ ic: '<i class="ti ti-check"></i>', label: 'Secured with a PIN', sub: 'Stored only on this device' });
-  if (u2) items.push({ ic: '<i class="ti ti-check"></i>', label: 'Shared with ' + u2, sub: 'They set their own PIN at first login' });
-
-  var html = ''
-    + '<div class="ob-recap-badge"><i class="ti ti-confetti"></i></div>'
-    + '<div class="ob-recap-title">You\'re all set, ' + obEsc(ob.name || 'there') + '</div>'
-    + '<div class="ob-recap-sub">Here\'s what we\'ve built for you. Opening your dashboard…</div>'
-    + '<div class="ob-recap-list">';
-  items.forEach(function(it, idx) {
-    html += '<div class="ob-recap-item" style="animation-delay:' + (0.15 + idx * 0.12) + 's">'
-          + '<div class="ob-recap-ic">' + it.ic + '</div>'
-          + '<div><b>' + obEsc(it.label) + '</b><span>' + obEsc(it.sub) + '</span></div></div>';
-  });
-  html += '</div><button class="ob-btn-primary ob-mt0" onclick="obFinish()">Open my dashboard →</button>';
-  document.getElementById('recap-card').innerHTML = html;
-}
-
-var obRecapTimer = null;
-function obCelebrate() {
-  obBuildRecap();
-  document.getElementById('ob-celebration').classList.add('show');
-  obRecapTimer = setTimeout(obFinish, 3200);
-}
-
-// ── Finish: persist everything, hand off to the existing login ──
-var _obFinished = false;
-function obFinish() {
-  if (_obFinished) return; _obFinished = true;
-  if (obRecapTimer) { clearTimeout(obRecapTimer); obRecapTimer = null; }
-
-  var names = obGetAccountNames();
-  var u2 = obGetUser2();
-  var mort = (ob.profile === 'household') ? obGetMortgage() : null;
-  var pin = ob._pin || '';
-
-  // kf_* keys
-  try { localStorage.setItem('kf_onboarding_complete', 'true'); } catch(e) {}
-  try { localStorage.setItem('kf_user_name', ob.name); } catch(e) {}
-  try { localStorage.setItem('kf_app_name', localStorage.getItem('kf_app_name') || 'Kelda Finance'); } catch(e) {}
-  try { localStorage.setItem('kf_profile', ob.profile || 'full'); } catch(e) {}
-  try { localStorage.setItem('kf_account_count', String(ob.accountCount)); } catch(e) {}
-  try { localStorage.setItem('kf_accounts', JSON.stringify(names)); } catch(e) {}
-  try { localStorage.setItem('kf_pin_hash', pin ? obHashPin(pin) : ''); } catch(e) {}
-  try { localStorage.setItem('kf_user2_name', u2); } catch(e) {}
-  try { localStorage.setItem('kf_user2_pin_hash', ''); } catch(e) {}
-  try { localStorage.setItem('kf_mortgage', mort ? JSON.stringify(mort) : ''); } catch(e) {}
-  try { localStorage.setItem('kf_assets', JSON.stringify(ob.selectedAssets || [])); } catch(e) {}
-  // One-shot: open the Quick Start guide on the first login after onboarding.
-  try { localStorage.setItem('kf_show_quickstart', 'true'); } catch(e) {}
-
-  // Mark legacy wizard complete so it is skipped; flag new salt
-  try { localStorage.setItem('kelda_wizard_complete', 'true'); } catch(e) {}
-  try { localStorage.setItem('kelda_pin_salt', 'v2'); } catch(e) {}
-
-  // Cross-pollinate into the existing app config (names + account labels)
-  try {
-    var uc = {};
-    try { uc = JSON.parse(localStorage.getItem('cff_userconfig') || '{}') || {}; } catch(e2) {}
-    if (ob.name) uc.p1name = ob.name;
-    if (u2) uc.p2name = u2;
-    uc.p2enabled = !!u2;
-    var acctKeys = ['acct_offset','acct_home','acct_sav1','acct_sav2'];
-    for (var ai = 0; ai < 4; ai++) { if (names[ai]) uc[acctKeys[ai]] = names[ai]; }
-    localStorage.setItem('cff_userconfig', JSON.stringify(uc));
-  } catch(e) {}
-
-  // Build the real ACCOUNTS list from the onboarding accounts so the count AND
-  // names honour the user's choice. The dashboard/cash tracker read ACCOUNTS
-  // (via getAccountName / CT_ACCTS), which otherwise defaults to a fixed set of
-  // four with placeholder labels — so the "how many accounts?" step and the
-  // 3rd/4th names were previously ignored (kf_accounts was written but unread).
-  try {
-    var _coreIds    = ['offset','home','sav1','sav2'];
-    var _coreIcons  = ['building-bank','home','coin','diamond'];
-    var _coreColors = ['#e8457a','#7c5cbf','#f07aaa','#a29bfe'];
-    var _n = Math.max(1, Math.min(names.length, 4));
-    var _accts = [];
-    for (var _ai = 0; _ai < _n; _ai++) {
-      _accts.push({ id: _coreIds[_ai], name: names[_ai] || ('Account ' + (_ai + 1)),
-        icon: _coreIcons[_ai], currency: 'AUD', location: 'Australia', color: _coreColors[_ai], isCore: true });
-    }
-    localStorage.setItem('cff_accounts', JSON.stringify(_accts));
-  } catch(e) {}
-
-  // Import the onboarding mortgage into the mortgage tracker (MORTGAGE →
-  // cff_mortgage). liabAllMortgages() and the dashboard read MORTGAGE.properties;
-  // the raw kf_mortgage key was never consumed, so the balance was silently lost.
-  try {
-    if (mort && mort.balance) {
-      var _mObj = {
-        properties: [{
-          id: Date.now(),
-          name: mort.lender || 'Home loan',
-          balance: Number(mort.balance) || 0,
-          original: Number(mort.balance) || 0,
-          rate: 0, years: 0, homeValue: 0,
-          reptype: 'pi', offset: 0, offsetName: 'Offset Account',
-          acquiredDate: '', purchasePrice: 0, linkedLiabilityId: null
-        }],
-        // Flat mirror for any legacy reader of the pre-properties shape
-        balance: Number(mort.balance) || 0, lenderName: mort.lender || 'Home loan',
-        original: Number(mort.balance) || 0, rate: 0, years: 0, homeValue: 0, reptype: 'pi'
-      };
-      localStorage.setItem('cff_mortgage', JSON.stringify(_mObj));
-    }
-  } catch(e) {}
-
-  try { localStorage.setItem('cff_app_name', localStorage.getItem('cff_app_name') || 'Kelda Finance'); } catch(e) {}
-
-  function _handoff() {
-    document.documentElement.removeAttribute('data-ob-active');
-    var ov = document.getElementById('onboarding-overlay');
-    if (ov) ov.style.display = 'none';
-    // Refresh the in-memory PIN store so the login screen goes straight to
-    // "enter your PIN" (verify) rather than treating the profile as unset.
-    try { if (typeof load === 'function' && typeof PINS !== 'undefined') PINS = load(K.pins) || {}; } catch(e) {}
-    // Refresh in-memory user config so profile names + account labels reflect the
-    // onboarding choices immediately. obFinish() only wrote them to localStorage;
-    // the in-memory USER_CONFIG was loaded at page start (empty) and would otherwise
-    // stay stale until a manual reload, leaving everything as "Profile 1"/"Profile 2".
-    try { if (typeof load === 'function' && typeof USER_CONFIG !== 'undefined') USER_CONFIG = load('cff_userconfig') || USER_CONFIG; } catch(e) {}
-    // Same for accounts + mortgage: obFinish wrote these to storage, but the
-    // in-memory copies were built at page start and would stay stale until reload.
-    try { if (typeof load === 'function' && typeof ACCOUNTS !== 'undefined') ACCOUNTS = load('cff_accounts') || ACCOUNTS; } catch(e) {}
-    try { if (typeof _buildCTAccts === 'function' && typeof CT_ACCTS !== 'undefined') CT_ACCTS = _buildCTAccts(); } catch(e) {}
-    try { if (typeof load === 'function' && typeof MORTGAGE !== 'undefined') MORTGAGE = load('cff_mortgage') || MORTGAGE; } catch(e) {}
-    try { if (typeof applyOnboardingToApp === 'function') applyOnboardingToApp(); } catch(e) {}
-    try { if (typeof applyAppName === 'function') applyAppName(); } catch(e) {}
-    try { if (typeof applyUserConfig === 'function') applyUserConfig(); } catch(e) {}
-    try { if (typeof checkFirstRun === 'function') checkFirstRun(); } catch(e) {}
-    try { if (typeof selProfile === 'function') selProfile('brenton'); } catch(e) {}
-  }
-
-  // Hash the primary PIN with the app's SHA-256 system → cff_pins.brenton.
-  // Second user sets their own PIN at first login, so we store only their name.
-  if (pin && typeof hashPin === 'function') {
-    hashPin(pin).then(function(h1) {
-      var pins = {};
-      try { pins = JSON.parse(localStorage.getItem('cff_pins') || '{}') || {}; } catch(e) {}
-      pins.brenton = h1;
-      try { localStorage.setItem('cff_pins', JSON.stringify(pins)); } catch(e) {}
-      _handoff();
-    }).catch(function() { _handoff(); });
-  } else {
-    _handoff();
-  }
-}
-
-// ── Re-launch onboarding from Settings ("Re-run Setup Wizard") ──
-function obRelaunch() {
-  // Reset flow state
-  ob = { name: '', profile: '', accountCount: 2, accounts: [], user2Toggle: false, selectedAssets: [] };
-  ob._pin = ''; _obFinished = false; obUser2Open = false;
-  try { localStorage.removeItem('kf_onboarding_complete'); } catch(e) {}
-
-  // Clear inputs
-  ['inp-name','inp-pin','inp-pin-confirm','inp-user2','mtg-lender','mtg-balance','mtg-payment'].forEach(function(id){
-    var el = document.getElementById(id); if (el) el.value = '';
-  });
-  ['err-name','err-pin','err-user2'].forEach(function(id){ var el = document.getElementById(id); if (el) el.textContent = ''; });
-
-  // Reset second-user toggle
-  var u2t = document.getElementById('user2-toggle'); if (u2t) u2t.classList.remove('on');
-  var u2e = document.getElementById('user2-expand'); if (u2e) u2e.classList.remove('open');
-
-  // Reset profile cards
-  ['starter','household','full'].forEach(function(p){
-    var c = document.getElementById('card-' + p);
-    if (c) { c.classList.remove('selected'); c.setAttribute('aria-checked','false'); c.tabIndex = (p === 'starter') ? 0 : -1; }
-    var ck = document.getElementById('check-' + p); if (ck) ck.textContent = '';
-  });
-  var pbtn = document.getElementById('btn-profile-continue'); if (pbtn) pbtn.disabled = true;
-
-  // Reset rail tagline / glow / preview
-  var tag = document.getElementById('ob-tagline'); if (tag) tag.textContent = 'Your finances, clear and in one place.';
-  var left = document.getElementById('ob-left'); if (left) left.style.setProperty('--accent-glow', 'transparent');
-  var pvs = document.querySelectorAll('.ob-preview-variant');
-  for (var i = 0; i < pvs.length; i++) pvs[i].classList.remove('active');
-  var pv0 = document.getElementById('preview-starter'); if (pv0) pv0.classList.add('active');
-
-  // Reset account count tiles to default (2) + re-render cards
-  var grids = document.querySelectorAll('#onboarding-overlay .ob-count-grid');
-  for (var g = 0; g < grids.length; g++) {
-    var tiles = grids[g].querySelectorAll('.ob-count-tile');
-    for (var t = 0; t < tiles.length; t++) tiles[t].classList.toggle('selected', tiles[t].textContent.trim() === '2');
-  }
-  ['starter','household','full'].forEach(function(p){ obRenderAccountCards(p, 2); });
-
-  // Show the overlay again, hide any recap, hide the app behind it
-  var cel = document.getElementById('ob-celebration'); if (cel) cel.classList.remove('show');
-  var ov = document.getElementById('onboarding-overlay'); if (ov) { ov.style.display = ''; ov.classList.remove('ob-done'); }
-  document.documentElement.setAttribute('data-ob-active','1');
-
-  obGoTo('panel-welcome');
-  try { var r = ov ? ov.querySelector('.ob-right') : null; if (r) r.scrollTop = 0; } catch(e) {}
-}
-
-// ── Apply onboarding data to visible app elements ─────────────
-function applyOnboardingToApp() {
-  var name = '', appName = 'Kelda Finance';
-  try { name = localStorage.getItem('kf_user_name') || ''; } catch(e) {}
-  try { appName = localStorage.getItem('kf_app_name') || 'Kelda Finance'; } catch(e) {}
-  var titleEls = document.querySelectorAll('#app-title, .app-name, [data-app-name]');
-  for (var i = 0; i < titleEls.length; i++) { if (titleEls[i]) titleEls[i].textContent = appName; }
-  if (name) {
-    var hr = new Date().getHours();
-    var tod = hr < 12 ? 'morning' : (hr < 18 ? 'afternoon' : 'evening');
-    var greet = 'Good ' + tod + ', ' + name;
-    var gEls = document.querySelectorAll('#dashboard-greeting, .greeting');
-    for (var j = 0; j < gEls.length; j++) { if (gEls[j]) gEls[j].textContent = greet; }
-  }
-}
-
-// ── Restore-from-backup link (welcome screen) ─────────────────
-// Moving to a new device: restore a Full Backup instead of setting up again.
-// Progress and errors show in place of the link text for a few seconds.
-function obRestoreBackup(event) {
-  var file = event.target.files[0];
-  event.target.value = '';
-  if (!file) return;
-  var el = document.getElementById('ob-restore-link');
-  var orig = el.getAttribute('data-orig') || el.textContent;
-  el.setAttribute('data-orig', orig);
-  restoreBackupFile(file, function(text, isError) {
-    el.textContent = text;
-    el.style.color = isError ? 'var(--danger)' : 'var(--n300)';
-    clearTimeout(el._resetTimer);
-    el._resetTimer = setTimeout(function() { el.textContent = orig; el.style.color = ''; }, 5000);
-  }, { setupDone: true });
-}
-
-// Enter submits the name field
-document.addEventListener('DOMContentLoaded', function() {
-  var inp = document.getElementById('inp-name');
-  if (inp) inp.addEventListener('keydown', function(e) { if (e.key === 'Enter') obSubmitName(); });
-  obInit();
-});
-</script>
-
+<script defer src="js/onboarding.js"></script>
 <!-- Init -->
 <script>
 document.addEventListener('DOMContentLoaded',function(){
@@ -3997,8 +2975,6 @@ document.addEventListener('DOMContentLoaded',function(){
   if (typeof navSyncQuickStart === 'function') navSyncQuickStart();
   // Auto-fix any orphaned category IDs from legacy data on every load
   if (typeof fixOrphanedTxCats === 'function') { fixOrphanedTxCats(); }
-  // First-run wizard check — mutates welcome screen or marks existing user
-  checkFirstRun();
   selProfile('brenton');
   // Register service worker for offline / PWA, with an "update available" prompt
   if('serviceWorker' in navigator){

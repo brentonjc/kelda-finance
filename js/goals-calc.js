@@ -229,21 +229,26 @@ function goalsTotalCurrent(goals, ctx) {
 }
 
 // ── Pace and projections ───────────────────────────────────────
-// Average monthly net contribution over the last 3 full months, or every full
-// month since the goal began when it's younger. When those months net to
-// nothing, this month's money so far stands in, so a contribution shows up in
-// the finish date straight away. A goal with nothing logged yet falls back to
-// ctx.fallbackRate (its share of household savings).
+// Average monthly net contribution over the last 6 full months, or every full
+// month since the goal began when it's younger, so one big or empty month
+// doesn't swing the finish date. When those months net to nothing, this
+// month's money so far joins them as one more month, so a contribution shows
+// up in the finish date straight away without being taken as a monthly rate.
+// A goal with no full month yet uses this month's money. A goal with nothing
+// logged yet falls back to ctx.fallbackRate (its share of household savings).
+var GOAL_PACE_MONTHS = 6;
 function goalPace(g, ctx) {
   var nowMo = String(ctx.today).slice(0, 7);
   var byMonth = _goalMonthlyNet(g, ctx);
   var months = Object.keys(byMonth);
   if (!months.length) return Math.max(0, Number(ctx.fallbackRate) || 0);
   var age = goalMonthDiff(String(g.createdAt || ctx.today).slice(0, 7), nowMo);
-  var span = Math.max(1, Math.min(3, age));
+  var span = Math.min(GOAL_PACE_MONTHS, age);
+  var cur = byMonth[nowMo] || 0;
+  if (span < 1) return Math.max(0, cur);
   var sum = 0;
-  for (var i = 1; i <= span && age >= 1; i++) sum += byMonth[goalAddMonths(nowMo, -i)] || 0;
-  if (sum <= 0 && (byMonth[nowMo] || 0) > 0) return byMonth[nowMo];
+  for (var i = 1; i <= span; i++) sum += byMonth[goalAddMonths(nowMo, -i)] || 0;
+  if (sum <= 0 && cur > 0) return (sum + cur) / (span + 1);
   return sum / span;
 }
 // { perMonth, perFortnight } still needed to hit the target date, or null without one
@@ -280,12 +285,83 @@ function goalStreak(g, ctx) {
   return n;
 }
 
+// True when goalPace is the household fallback, not the goal's own money
+function goalPaceIsEstimate(g, ctx) {
+  return !Object.keys(_goalMonthlyNet(g, ctx)).length;
+}
+
+// ── Plan by now ────────────────────────────────────────────────
+// Where a dated goal should be today: a straight line from its starting amount
+// on its start date to the target on the target date. Goals saved before
+// startAmount/startDate existed (and any goal added without a starting amount)
+// start from their created date and $0, so a goal that began with money
+// already put aside can read as ahead until a starting amount is set.
+var GOAL_PLAN_TOLERANCE = 0.02;   // within 2% of the target counts as on track
+function _goalDayNum(ds) {
+  ds = String(ds || '');
+  var t = Date.UTC(Number(ds.slice(0, 4)), Number(ds.slice(5, 7)) - 1, Number(ds.slice(8, 10)) || 1);
+  return isFinite(t) ? t / 86400000 : NaN;
+}
+function goalPlanStart(g) {
+  var has = g && g.startAmount !== undefined && g.startAmount !== null && g.startAmount !== '' && isFinite(Number(g.startAmount));
+  return {
+    date: String((g && (g.startDate || g.createdAt)) || '').slice(0, 10),
+    amount: has ? Math.max(0, Number(g.startAmount)) : 0,
+    saved: !!has
+  };
+}
+// The amount the plan line reaches today, or null without a target date
+function goalPlanByNow(g, ctx) {
+  var t = goalTarget(g);
+  if (!g || !g.targetDate || t <= 0) return null;
+  var s = goalPlanStart(g);
+  var d0 = _goalDayNum(s.date || ctx.today), d1 = _goalDayNum(g.targetDate), dn = _goalDayNum(ctx.today);
+  if (!isFinite(d1) || !isFinite(dn)) return null;
+  if (!isFinite(d0)) d0 = dn;
+  var start = Math.min(s.amount, t);
+  if (dn >= d1 || d1 <= d0) return t;
+  if (dn <= d0) return start;
+  return start + (t - start) * (dn - d0) / (d1 - d0);
+}
+// { state: 'achieved'|'no-date'|'ahead'|'on-track'|'behind', plan, saved, gap }
+// gap = saved − plan (positive = ahead). Done and undated come from goalStatus.
+function goalPlanStatus(g, ctx) {
+  var saved = goalCurrent(g, ctx);
+  var st = goalStatus(g, ctx);
+  if (st === 'achieved' || st === 'no-date') return { state: st, plan: null, saved: saved, gap: 0 };
+  var plan = goalPlanByNow(g, ctx);
+  if (plan === null) return { state: 'no-date', plan: null, saved: saved, gap: 0 };
+  var gap = saved - plan;
+  var band = Math.max(1, goalTarget(g) * GOAL_PLAN_TOLERANCE);
+  return { state: gap > band ? 'ahead' : gap < -band ? 'behind' : 'on-track', plan: plan, saved: saved, gap: gap };
+}
+// Record a new goal's starting amount. Where the amount saved comes from an
+// account's live balance, a blank starting amount means that balance, and the
+// amount is only the plan's baseline. Otherwise it is also money already saved,
+// logged as an opening balance (which never counts toward pace).
+function goalApplyStart(g, amount, ctx, opts) {
+  var live = g.source && g.source.kind === 'account' && _goalBalance(ctx, g.source.accountId) !== null && _goalBalance(ctx, g.source.accountId) !== undefined;
+  var blank = amount === undefined || amount === null || String(amount).trim() === '' || !isFinite(Number(amount));
+  if (blank) {
+    if (live) { g.startAmount = Math.max(0, Math.round(_goalBalance(ctx, g.source.accountId) * 100) / 100); g.startDate = ctx.today; }
+    return g;
+  }
+  var a = Math.max(0, Math.round(Number(amount) * 100) / 100);
+  g.startAmount = a;
+  g.startDate = ctx.today;
+  if (!live && a > 0) {
+    g.contributions = g.contributions || [];
+    g.contributions.push(makeContribution(a, { date: ctx.today, person: opts && opts.person, note: 'opening balance' }));
+  }
+  return g;
+}
+
 // ── Household fallback rate (PR 1) ─────────────────────────────
-// Average monthly net savings (income − expenses) over the last 3 full months
-// that have any activity.
+// Average monthly net savings (income − expenses) over the last 6 full months
+// that have any activity (the same window as goalPace).
 function goalAvgMonthlySavings(txns, now) {
   var arr = [];
-  for (var i = 1; i <= 3; i++) {
+  for (var i = 1; i <= GOAL_PACE_MONTHS; i++) {
     var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     var p = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
     var inc = 0, exp = 0;

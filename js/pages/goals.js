@@ -40,15 +40,19 @@ function _goalAccountSelect(selectedVal) {
   return html;
 }
 
+// An account's Cash Tracker balance for a month in Australian dollars, a credit card as money
+// owed (ctAudBalanceAt). Null when it has none, or no exchange rate to convert it with.
+function _goalAudBalanceAt(acctId, mo) {
+  var b = typeof ctAudBalanceAt === 'function' ? ctAudBalanceAt(acctId, mo) : ctBalanceAt(acctId, mo);
+  return b.month && !b.noRate ? b.value : null;
+}
 // Get current balance — prefer live CT balance when a linked account is set
 function _goalCtBalance(acctId) {
   if (!acctId) return null;
   try {
     var months = typeof ctAllMonths === 'function' ? ctAllMonths() : [];
     if (!months.length) return null;
-    var lm = months[months.length - 1];
-    var bal = ctBalanceAt(acctId, lm);
-    return bal.month ? bal.value : null;
+    return _goalAudBalanceAt(acctId, months[months.length - 1]);
   } catch(e) { return null; }
 }
 // An account's balance for every Cash Tracker month it has one (carried forward)
@@ -56,10 +60,18 @@ function _goalCtHistory(acctId) {
   try {
     var months = typeof ctAllMonths === 'function' ? ctAllMonths() : [];
     return months.map(function(m) {
-      var b = ctBalanceAt(acctId, m);
-      return b.month ? { month: m, value: b.value } : null;
+      var v = _goalAudBalanceAt(acctId, m);
+      return v !== null ? { month: m, value: v } : null;
     }).filter(Boolean);
   } catch(e) { return []; }
+}
+// ' · as of 3 Jan' for a linked account's balance, flagged when over a week old
+function _goalAsOfHtml(acctId) {
+  var a = typeof kcAccountAsOf === 'function' ? kcAccountAsOf(acctId) : null;
+  if (!a) return '';
+  var d = new Date(Number(a.date.slice(0, 4)), Number(a.date.slice(5, 7)) - 1, Number(a.date.slice(8, 10)));
+  var txt = 'as of ' + d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) + (a.stale ? ', ' + a.daysOld + ' days old' : '');
+  return ' <span class="goal-asof' + (a.stale ? ' tone-amber' : '') + '">' + esc(txt) + '</span>';
 }
 // Shorthands for callers outside the Goals page (dashboard, export)
 function _goalCurrent(g) { return goalCurrent(g, goalCtx()); }
@@ -100,6 +112,8 @@ function goalsAccountRemoved(acctId) {
 }
 
 function renderGoalsPage(){
+  // The calm page (js/pages/goals-calm.js) draws instead, unless the classic view was chosen
+  if(typeof glRender==='function' && glRender()) return;
   const el=document.getElementById('goals-content');if(!el)return;
   const totalSaved=goalsTotalSaved(GOALS);
   const totalTarget=GOALS.reduce((s,g)=>s+goalTarget(g),0);
@@ -184,13 +198,13 @@ function renderGoalCards(){
       + '<div class="goal-name">' + iconTag(g.icon || 'target') + ' ' + (done ? ICON('circle-check-filled') + ' ' : '') + esc(g.name) + '</div>'
       + '<div class="goal-meta">'
       + fmtAUD(current) + ' saved of ' + fmtAUD(target)
-      + (acct ? ' · <span class="goal-linked">' + ICON('link') + ' ' + esc(acctName) + '</span>' : '')
+      + (acct ? ' · <span class="goal-linked">' + ICON('link') + ' ' + esc(acctName) + '</span>' + _goalAsOfHtml(acct) : '')
       + '</div>'
       + '</div>'
       + '<div class="goal-actions">'
       + '<div class="goal-pct">' + pct + '%</div>'
       + '<button class="btn btn-ghost btn-sm" onclick="toggleGoalEdit(' + i + ')">' + ICON('pencil') + ' Edit</button>'
-      + '<button class="del-btn" aria-label="Delete goal" onclick="delGoalItem(\'' + esc(g.id) + '\')">' + ICON('trash') + '</button>'
+      + '<button class="del-btn" aria-label="Delete goal" onclick="delGoalItem(\'' + jsq(g.id) + '\')">' + ICON('trash') + '</button>'
       + '</div>'
       + '</div>'
       + '<div class="prog-track prog-track--lg"><div class="prog-fill" data-pct="' + pct.toFixed(1) + '"></div></div>'
@@ -263,6 +277,16 @@ function saveGoalEdit(i) {
   goal.target     = n('ge-target-' + i) || goal.target;
   goal.targetDate = g('ge-date-' + i);
   goalSetAccount(goal, (document.getElementById('ge-account-' + i) || {}).value || '', ctx);
+  // Optional plan start (only the calm edit sheet has these fields). Blank = the
+  // goal's created date and $0, as for goals saved before they existed.
+  var st = document.getElementById('ge-start-' + i);
+  if (st) {
+    if (st.value.trim() === '' || !isFinite(Number(st.value))) { delete goal.startAmount; delete goal.startDate; }
+    else {
+      goal.startAmount = Math.max(0, Math.round(Number(st.value) * 100) / 100);
+      goal.startDate = g('ge-startdate-' + i) || goal.startDate || goal.createdAt;
+    }
+  }
   var cur = document.getElementById('ge-current-' + i);
   if (cur && !cur.disabled) goalSetCurrent(goal, n('ge-current-' + i), ctx, { person: _goalPerson() });
   try { save(K.goals, GOALS); } catch(e) { toast('⚠️ Could not save'); return; }
@@ -284,7 +308,8 @@ function _goalProjection(g, ctx) {
   if (months === null) return 'Add a contribution to see a finish date';
   var now = new Date();
   var proj = new Date(now.getFullYear(), now.getMonth() + months, 1);
-  return 'On track for ' + proj.toLocaleDateString('en-AU', { month: 'short', year: 'numeric' });
+  // No target date, so nothing to be on track for: just where this pace leads
+  return 'At this pace, done around ' + proj.toLocaleDateString('en-AU', { month: 'short', year: 'numeric' });
 }
 
 function fmtAUD(n){
@@ -297,11 +322,16 @@ function addGoalFromPage(){
   const icon=document.getElementById('g-icon').value.trim()||'target';
   const targetDate=document.getElementById('g-date').value;
   const accountId=document.getElementById('g-account').value;
+  // Optional starting amount (the calm Add sheet has this field; the classic form doesn't)
+  const startEl=document.getElementById('g-start');
   if(!name||!target){toast('⚠️ Enter goal name and target amount');return;}
   try{
-    GOALS.push(makeGoal({name,icon,target,targetDate,accountId,owner:_goalPerson()}));
+    const goal=makeGoal({name,icon,target,targetDate,accountId,owner:_goalPerson()});
+    if(startEl) goalApplyStart(goal,startEl.value,goalCtx(),{person:_goalPerson()});
+    GOALS.push(goal);
     save(K.goals,GOALS);
   }catch(e){toast('⚠️ Could not save goal');return;}
+  if(startEl) startEl.value='';
   document.getElementById('g-name').value='';
   document.getElementById('g-target').value='';
   document.getElementById('g-icon').value='';
@@ -358,5 +388,6 @@ function updateGoal(){
 
 // Alias used by export.js and other callers
 function renderGoals(){
+  if(typeof glRender==='function' && glRender()) return;
   if(document.getElementById('goals-cards-list')){renderGoalCards();}
 }

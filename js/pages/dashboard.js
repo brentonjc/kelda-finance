@@ -167,7 +167,7 @@ function generateNudges() {
     if (bestPace) {
       var daysLeft  = new Date(yr, mo, 0).getDate() - day;
       var pctStr    = Math.round(bestPace.pct * 100);
-      nudges.push({ icon: 'alert-triangle', text: '<strong>' + bestPace.name + '</strong> is at <strong>' + pctStr + '%</strong> of its ' + fmt(bestPace.limit) + ' budget and there are <strong>' + daysLeft + ' days</strong> left this month. Watch your spending here.' });
+      nudges.push({ icon: 'alert-triangle', text: '<strong>' + esc(bestPace.name) + '</strong> is at <strong>' + pctStr + '%</strong> of its ' + fmt(bestPace.limit) + ' budget and there are <strong>' + daysLeft + ' days</strong> left this month. Watch your spending here.' });
     }
   }
 
@@ -190,7 +190,7 @@ function generateNudges() {
       }
     }
     if (overCat) {
-      nudges.push({ icon: 'alert-triangle', text: '<strong>' + overCat.name + '</strong> has gone over budget by <strong>' + fmt(overCat.over) + '</strong> this month. Consider reviewing recent transactions.' });
+      nudges.push({ icon: 'alert-triangle', text: '<strong>' + esc(overCat.name) + '</strong> has gone over budget by <strong>' + fmt(overCat.over) + '</strong> this month. Consider reviewing recent transactions.' });
     }
   }
 
@@ -210,7 +210,7 @@ function generateNudges() {
       }
     }
     if (bestGoal) {
-      nudges.push({ icon: 'target', text: '<strong>' + bestGoal.name + '</strong> is at <strong>' + Math.round(bestGoal.pct*100) + '%</strong>. You need just <strong>' + fmt(bestGoal.need) + '</strong> more to reach your ' + fmt(bestGoal.target) + ' target.' });
+      nudges.push({ icon: 'target', text: '<strong>' + esc(bestGoal.name) + '</strong> is at <strong>' + Math.round(bestGoal.pct*100) + '%</strong>. You need just <strong>' + fmt(bestGoal.need) + '</strong> more to reach your ' + fmt(bestGoal.target) + ' target.' });
     }
   }
 
@@ -228,7 +228,7 @@ function generateNudges() {
     }
     if (soonBill) {
       var dStr = soonBill.daysUntil === 0 ? 'today' : ('in ' + soonBill.daysUntil + ' day' + (soonBill.daysUntil === 1 ? '' : 's'));
-      nudges.push({ icon: 'calendar', text: '<strong>' + soonBill.name + '</strong> is due ' + dStr + ' (' + fmt(soonBill.amount) + ').' });
+      nudges.push({ icon: 'calendar', text: '<strong>' + esc(soonBill.name) + '</strong> is due ' + dStr + ' (' + fmt(soonBill.amount) + ').' });
     }
   }
 
@@ -304,7 +304,7 @@ function generateNudges() {
       if (overCount === 0) {
         nudges.push({ icon: 'trophy', text: '<strong>' + priorMonLabel2 + ':</strong> all budgets stayed on track. Clean sweep — great discipline going into this month!' });
       } else if (topOver) {
-        nudges.push({ icon: 'alert-triangle', text: '<strong>' + priorMonLabel2 + ':</strong> <strong>' + overCount + ' categor' + (overCount===1?'y':'ies') + '</strong> went over budget. <strong>' + topOver.name + '</strong> was the biggest overspend (' + fmt(topOver.amt) + ' over). Watch it this month.' });
+        nudges.push({ icon: 'alert-triangle', text: '<strong>' + priorMonLabel2 + ':</strong> <strong>' + overCount + ' categor' + (overCount===1?'y':'ies') + '</strong> went over budget. <strong>' + esc(topOver.name) + '</strong> was the biggest overspend (' + fmt(topOver.amt) + ' over). Watch it this month.' });
       }
     }
   }
@@ -634,7 +634,7 @@ function renderAcctVisModal() {
     var bal = lm ? ctAudBalanceAt(a.id, lm).value : 0;
     var isHidden = hidden.indexOf(a.id) !== -1;
     return '<label class="acctvis-row">'
-      + '<input type="checkbox" ' + (isHidden ? '' : 'checked') + ' onchange="kdToggleAcctVisible(\'' + a.id + '\')"/>'
+      + '<input type="checkbox" ' + (isHidden ? '' : 'checked') + ' onchange="kdToggleAcctVisible(\'' + jsq(a.id) + '\')"/>'
       + '<span class="acctvis-name">' + kdEsc(nm) + '</span>'
       + '<span class="acctvis-bal">' + fmtWhole(bal) + '</span>'
       + '</label>';
@@ -714,19 +714,24 @@ function kdMonthPrefixesInRange(startYM, endYM) {
 
 function kdPeriodRange(period) {
   var now = new Date();
+  // `period` is the matching core.js period, so budgets are read and pro-rated as the
+  // Budget page does (null only where core.js isn't loaded)
+  var hasCore = typeof kcPeriod === 'function';
   if (period === 'ytd') {
     var yStart = now.getFullYear() + '-01';
     var yNow   = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
     return {
       start: yStart + '-01', end: today(), label: 'Year to date', deltaSuffix: 'year to date',
-      months: kdMonthPrefixesInRange(yStart, yNow)
+      months: kdMonthPrefixesInRange(yStart, yNow),
+      period: hasCore ? kcPeriod('calendar', now.getFullYear(), now) : null
     };
   }
   if (period === 'lastYear') {
     var y = now.getFullYear() - 1;
     return {
       start: y + '-01-01', end: y + '-12-31', label: 'Last year', deltaSuffix: 'last year',
-      months: kdMonthPrefixesInRange(y + '-01', y + '-12')
+      months: kdMonthPrefixesInRange(y + '-01', y + '-12'),
+      period: hasCore ? kcPeriod('calendar', y, now) : null
     };
   }
   // lastMonth (default)
@@ -735,12 +740,19 @@ function kdPeriodRange(period) {
   var lastDay = new Date(lmDate.getFullYear(), lmDate.getMonth()+1, 0).getDate();
   return {
     start: lmPfx + '-01', end: lmPfx + '-' + String(lastDay).padStart(2,'0'), label: 'Last month', deltaSuffix: 'last month',
-    months: [lmPfx]
+    months: [lmPfx],
+    // One whole month that has ended
+    period: hasCore ? { mode: 'calendar', months: [lmPfx], monthsElapsed: 1, complete: true, current: false } : null
   };
 }
 
 // Income/expenses/surplus for a date range (inclusive), transfers excluded
 function kdPeriodCashflow(range) {
+  // The one spending rule every page uses (core.js)
+  if (range.period && typeof kcTotals === 'function') {
+    var tot = kcTotals(range.period);
+    return { income: tot.income, expenses: tot.spent, surplus: tot.income - tot.spent };
+  }
   var txns = (typeof activeTX === 'function') ? activeTX() : [];
   var inc = 0, exp = 0;
   txns.forEach(function(t) {
@@ -770,24 +782,39 @@ function kdNetWorthChange(range) {
   return end.netWorth - before.netWorth;
 }
 
-// Budget vs actual summed across every month in the period (budgets are monthly caps)
-function kdBudgetActualsRange(months) {
-  var txns = (typeof activeTX === 'function') ? activeTX() : [];
-  var keys = Object.keys((typeof LBUDGETS !== 'undefined' && LBUDGETS) ? LBUDGETS : {});
+// Budget vs actual for the period, as the Budget page works it out (core.js): the budget in
+// force in each month, pro-rated to today in a period that's still running (a lumpy
+// category expects its whole budget), and spending by the one rule in kcTotals.
+// Before, the current month counted a full month's budget and last year used today's
+// budgets times 12.
+function kdBudgetActualsRange(range) {
+  var period = range && range.period;
   var rows = [];
-  for (var i = 0; i < keys.length; i++) {
-    var catId = keys[i]; var capPerMonth = Number(LBUDGETS[catId]) || 0; if (!capPerMonth) continue;
+  if (!period || typeof kcPeriodBudget !== 'function') return { rows: rows, budgeted: 0, spent: 0, left: 0 };
+  var tot = kcTotals(period);
+  kcBudgetedCats(period).forEach(function(catId) {
+    var b = kcPeriodBudget(catId, period);
+    if (!(b.full > 0)) return;
     var cat = (typeof LCATS !== 'undefined' && LCATS) ? LCATS.find(function(c){ return c.id === catId; }) : null;
     var nm  = cat ? cat.name : catId;
     var col = (cat && cat.color) ? cat.color : 'var(--green)';
-    var spent = txns.filter(function(t){
-      return t.type === 'expense' && t.date && months.indexOf(t.date.slice(0,7)) !== -1 && (t.catId === catId || t.category === nm);
-    }).reduce(function(s,t){ return s + Number(t.amount || 0); }, 0);
-    rows.push({ name: nm, color: col, cap: capPerMonth * months.length, spent: spent });
-  }
+    rows.push({ name: nm, color: col, cap: period.complete || b.lumpy ? b.full : b.toDate, spent: tot.byCat[catId] || 0 });
+  });
   var budgeted = rows.reduce(function(s,r){ return s + r.cap; }, 0);
   var spent = rows.reduce(function(s,r){ return s + r.spent; }, 0);
   return { rows: rows, budgeted: budgeted, spent: spent, left: budgeted - spent };
+}
+
+// Investment properties kept in the Investment Property module (kf_ip_properties), at
+// their market value. One linked to a Mortgage-page property is already in nw.property,
+// so it isn't counted again. Before, this was always $0.
+function kdInvestmentPropertyValue() {
+  var props = kdGetJSON('kf_ip_properties', []);
+  if (!Array.isArray(props)) return 0;
+  return props.reduce(function(s, p) {
+    if (!p || String(p.keldaLoanRef || '').indexOf('mortgage:') === 0 || p.keldaLoanRef === 'mortgage_primary') return s;
+    return s + (Number(p.currentMarketValue) || 0);
+  }, 0);
 }
 
 // ══ Main render ══
@@ -869,7 +896,7 @@ function kdRenderDashboard() {
     // (kfAssets) only personalises which segments appear in the donut breakdown below.
     segs = [{ label: 'Cash', value: Math.max(nw.bank, 0), color: 'var(--pink)' }];
     var assetSel = (kfAssets && kfAssets.length) ? kfAssets : [];
-    var realMap = { property: nw.property, equities: nw.equities, 'super': nw.super_, 'investment-property': 0 };
+    var realMap = { property: nw.property, equities: nw.equities, 'super': nw.super_, 'investment-property': kdInvestmentPropertyValue() };
     var labelMap = { property: 'Property', equities: 'Investments', 'super': 'Super', 'investment-property': 'Inv. property' };
     if (assetSel.length) {
       assetSel.forEach(function(k, i) {
@@ -946,7 +973,7 @@ function kdRenderDashboard() {
     + '<div class="kd-acc-total"><span class="kd-acc-total-l">Total cash' + (hiddenAccts.length ? ' (visible)' : '') + '</span><span class="kd-acc-total-v">' + fmtWhole(visCash) + '</span></div></div>';
 
   // ── TILE 3 — Budget (period-aware) ──
-  var bud = kdBudgetActualsRange(range.months);
+  var bud = kdBudgetActualsRange(range);
   var tileBudget = '<div class="kdt"><div class="kdt-hd"><div class="kdt-ttl"><i class="ti ti-target"></i> Budget · ' + kdEsc(range.label) + '</div><button class="kdt-act" onclick="go(\'bva\')">Edit</button></div>'
     + '<div class="kd-bud-top"><div class="kd-bs"><div class="kd-bs-l">Budgeted</div><div class="kd-bs-v tone-text">' + fmtWhole(bud.budgeted) + '</div></div>'
     + '<div class="kd-bs"><div class="kd-bs-l">Spent</div><div class="kd-bs-v tone-muted">' + fmtWhole(bud.spent) + '</div></div>'
@@ -1009,8 +1036,9 @@ function kdRenderDashboard() {
 
   // ── TILE 6 — profile specific ──
   var tile6;
-  var fullHasProperty = (kfAssets && kfAssets.indexOf('property') > -1);
-  if (profile === 'household' || (profile === 'full' && fullHasProperty)) {
+  // The forecast is the household profile's tile. On the full profile, picking Property
+  // adds a row to Your assets; before, it swapped that tile for the forecast.
+  if (profile === 'household') {
     var fcNote = 'Add income &amp; expenses to see a forecast.';
     var fcMonths = [];
     var curFc = null;
@@ -1033,14 +1061,15 @@ function kdRenderDashboard() {
       + '<div class="kd-chart-area">' + kdForecastChartReal(fcMonths) + '</div>'
       + '<div class="kd-fc-note"><span class="kd-fc-dot"></span><span>' + fcNote + '</span></div></div>';
   } else if (profile === 'full') {
-    var realMap2 = { property: nw.property, equities: nw.equities, 'super': nw.super_, liabilities: -Math.abs(nw.liabilities || 0), 'investment-property': 0 };
+    var realMap2 = { property: nw.property, equities: nw.equities, 'super': nw.super_, liabilities: -Math.abs(nw.liabilities || 0), 'investment-property': kdInvestmentPropertyValue() };
     var assetIcon = { property: 'ti-home', equities: 'ti-chart-line', 'super': 'ti-building-bank', liabilities: 'ti-credit-card', 'investment-property': 'ti-building-estate' };
     var assetLbl = { property: 'Property', equities: 'Investments', 'super': 'Superannuation', liabilities: 'Liabilities', 'investment-property': 'Investment property' };
     var assetAcc = { property: 'var(--green)', equities: 'var(--green)', 'super': 'var(--amber)', liabilities: 'var(--red)', 'investment-property': 'var(--pink)' };
     var sel = (kfAssets && kfAssets.length) ? kfAssets : [];
     var atot = 0;
     var rows6 = sel.length ? sel.map(function(k) {
-      var v = (typeof realMap2[k] === 'number') ? realMap2[k] : 0; atot += v;
+      // Debts are shown as their own row but aren't assets, so they stay out of the total
+      var v = (typeof realMap2[k] === 'number') ? realMap2[k] : 0; if (k !== 'liabilities') atot += v;
       var neg = v < 0;
       return '<div class="kd-acc"><div class="kd-acc-ic" style="background:color-mix(in srgb,' + (assetAcc[k]||'var(--pink)') + ' 13%, transparent)"><i class="ti ' + (assetIcon[k]||'ti-coin') + '" style="color:' + (assetAcc[k]||'var(--pink)') + '"></i></div>'
         + '<div><div class="kd-acc-name">' + (assetLbl[k]||k) + '</div></div>'

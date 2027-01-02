@@ -190,9 +190,9 @@ test('super uses the 12% guarantee and takes 15% contributions tax off', () => {
 
 test('Borrowing Power keeps your changes and averages whole months only', () => {
   const a = loadApp({ TX: [
-    { date: '2026-01-10', type: 'income', amount: 1000 }, // 12 whole months back: counted
-    { date: '2025-12-31', type: 'income', amount: 9999 }, // before the window
-    { date: '2027-01-05', type: 'income', amount: 7777 }, // this month isn't over: left out
+    { date: '2026-01-10', type: 'income', amount: 1000, catId: 'salary' }, // 12 whole months back: counted
+    { date: '2025-12-31', type: 'income', amount: 9999, catId: 'salary' }, // before the window
+    { date: '2027-01-05', type: 'income', amount: 7777, catId: 'salary' }, // this month isn't over: left out
     { date: '2026-10-03', type: 'expense', amount: 300, catId: 'food_eating_out', subcategory: 'Groceries' },
     { date: '2026-09-30', type: 'expense', amount: 999, catId: 'food_eating_out', subcategory: 'Groceries' },
     { date: '2027-01-03', type: 'expense', amount: 999, catId: 'food_eating_out', subcategory: 'Groceries' },
