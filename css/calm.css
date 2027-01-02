@@ -118,3 +118,20 @@ dialog.c-sheet::backdrop{background:rgba(0,0,0,.35)}
 .sp-tx.sp-unsorted .d{color:var(--c-warn)}
 .sp-tx.sp-transfer .r{color:var(--muted)}
 .sp-foot{margin-top:28px}
+
+/* ── Goals (js/pages/goals-calm.js) ───────────────────────────── */
+.gl-c-list .nm{display:flex;align-items:center;gap:8px}
+.gl-c-list .nm .ti{font-size:18px;color:var(--muted)}
+.gl-c-goal .sub{font-size:14px}
+.gl-c .tr i.gl-c-done{background:var(--success)}
+.gl-c-big{font-size:clamp(36px,8vw,48px)}
+.gl-c-sheetbar{cursor:default;margin:14px 0 4px;width:100%}
+.gl-c-facts{margin-top:18px;background:var(--c-fill)}
+.c-row.gl-c-fact{cursor:default;grid-template-columns:minmax(0,1fr) auto 0}
+.gl-c-fact .r{white-space:nowrap}
+.gl-c-lbl{font-size:14px;color:var(--muted)}
+.gl-c-icons{display:flex;flex-wrap:wrap;gap:8px}
+.gl-c-icons button{border:1px solid var(--border);background:var(--input-bg);color:var(--text);border-radius:12px;width:44px;height:44px;display:grid;place-items:center;font-size:20px;cursor:pointer}
+.gl-c-icons button[aria-pressed=true]{border-color:var(--c-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--c-accent) 40%,transparent)}
+.gl-c-icons button:focus-visible{outline:3px solid color-mix(in srgb,var(--c-accent) 55%,transparent);outline-offset:2px}
+.gl-c-foot{margin-top:28px}

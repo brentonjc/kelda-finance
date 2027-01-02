@@ -112,6 +112,8 @@ function goalsAccountRemoved(acctId) {
 }
 
 function renderGoalsPage(){
+  // The calm page (js/pages/goals-calm.js) draws instead, unless the classic view was chosen
+  if(typeof glRender==='function' && glRender()) return;
   const el=document.getElementById('goals-content');if(!el)return;
   const totalSaved=goalsTotalSaved(GOALS);
   const totalTarget=GOALS.reduce((s,g)=>s+goalTarget(g),0);
@@ -275,6 +277,16 @@ function saveGoalEdit(i) {
   goal.target     = n('ge-target-' + i) || goal.target;
   goal.targetDate = g('ge-date-' + i);
   goalSetAccount(goal, (document.getElementById('ge-account-' + i) || {}).value || '', ctx);
+  // Optional plan start (only the calm edit sheet has these fields). Blank = the
+  // goal's created date and $0, as for goals saved before they existed.
+  var st = document.getElementById('ge-start-' + i);
+  if (st) {
+    if (st.value.trim() === '' || !isFinite(Number(st.value))) { delete goal.startAmount; delete goal.startDate; }
+    else {
+      goal.startAmount = Math.max(0, Math.round(Number(st.value) * 100) / 100);
+      goal.startDate = g('ge-startdate-' + i) || goal.startDate || goal.createdAt;
+    }
+  }
   var cur = document.getElementById('ge-current-' + i);
   if (cur && !cur.disabled) goalSetCurrent(goal, n('ge-current-' + i), ctx, { person: _goalPerson() });
   try { save(K.goals, GOALS); } catch(e) { toast('⚠️ Could not save'); return; }
@@ -310,11 +322,16 @@ function addGoalFromPage(){
   const icon=document.getElementById('g-icon').value.trim()||'target';
   const targetDate=document.getElementById('g-date').value;
   const accountId=document.getElementById('g-account').value;
+  // Optional starting amount (the calm Add sheet has this field; the classic form doesn't)
+  const startEl=document.getElementById('g-start');
   if(!name||!target){toast('⚠️ Enter goal name and target amount');return;}
   try{
-    GOALS.push(makeGoal({name,icon,target,targetDate,accountId,owner:_goalPerson()}));
+    const goal=makeGoal({name,icon,target,targetDate,accountId,owner:_goalPerson()});
+    if(startEl) goalApplyStart(goal,startEl.value,goalCtx(),{person:_goalPerson()});
+    GOALS.push(goal);
     save(K.goals,GOALS);
   }catch(e){toast('⚠️ Could not save goal');return;}
+  if(startEl) startEl.value='';
   document.getElementById('g-name').value='';
   document.getElementById('g-target').value='';
   document.getElementById('g-icon').value='';
@@ -371,5 +388,6 @@ function updateGoal(){
 
 // Alias used by export.js and other callers
 function renderGoals(){
+  if(typeof glRender==='function' && glRender()) return;
   if(document.getElementById('goals-cards-list')){renderGoalCards();}
 }
