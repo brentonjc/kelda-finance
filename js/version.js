@@ -27,11 +27,30 @@
 //  Writing guide: docs/specs/whats-new.md §6.
 // ═══════════════════════════════════════════════════════════════
 
-var APP_VERSION = '2.14.0';
+var APP_VERSION = '2.15.0';
 
 // Newest first. `date` is ISO YYYY-MM-DD. `notes` is a short list
 // of human-readable highlights shown in the Settings history.
 var APP_CHANGELOG = [
+  {
+    version: '2.15.0',
+    date: '2027-01-02',
+    title: 'A calmer Home',
+    headline: 'See your year at a glance, with the rest a tap away',
+    highlight: true,
+    benefits: [
+      'Home opens on last year’s spending against its budget, with a chart of how the year ran',
+      '“Worth a look” lists what changed in the year you pick, and you can dismiss what you’ve seen',
+      'Move, resize and hide tiles, hide amounts with one tap, or go back to the classic dashboard from Edit',
+    ],
+    link: { page: 'dashboard', label: 'See your Home' },
+    notes: [
+      'Home now has a year picker, a spending chart against the yearly budget, and tiles for the budget, bank balances, bills, savings goals, the cashflow forecast and net worth',
+      'Insights about a year follow the year you pick. Bills that may have ended and bank accounts not updated for a week always show',
+      'Edit lets you reorder, resize, hide and bring back tiles. Edit also has a button to go back to the classic dashboard',
+      'Hide amounts blurs figures on Home and Budget, for when someone can see your screen',
+    ],
+  },
   {
     version: '2.14.0',
     date: '2027-01-02',

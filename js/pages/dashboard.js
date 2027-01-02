@@ -421,8 +421,17 @@ function renderDashboard() {
   try { migrateTxCategories(); } catch(e) {}
   try { if (typeof blEnsureBillsReady === 'function') blEnsureBillsReady(); } catch(e) { console.warn('bills ready', e); }
 
+  // The redesigned Home (js/pages/home.js), unless you chose the classic dashboard
+  if (typeof kdHomeRender === 'function' && !(typeof hmUsesClassic === 'function' && hmUsesClassic())) {
+    try { kdHomeRender(); return; } catch(e) { console.error('home render', e); }
+  }
   try { kdRenderDashboard(); }
   catch(e) { console.error('dashboard render', e); }
+  // A way back to the new Home from the classic dashboard
+  try {
+    var pg = document.getElementById('page-dashboard');
+    if (pg && typeof hmClassic === 'function' && pg.insertAdjacentHTML) pg.insertAdjacentHTML('afterbegin', '<div class="hm-classic-note"><button class="btn btn-ghost btn-sm" onclick="hmClassic(false)">Try the new Home</button></div>');
+  } catch(e) {}
 }
 
 // ══════════════════════════════════════════════════════════════

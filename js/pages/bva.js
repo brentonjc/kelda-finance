@@ -110,6 +110,8 @@ function renderBVA() {
     }).join('') + '</div></section>';
   }
   host.innerHTML = h;
+  // The Hide amounts switch on Home applies here too
+  try { host.classList.toggle('kf-hide', typeof hmPref === 'function' && hmPref().hide); } catch(e) {}
 }
 
 function bvaSummary(rows, p) {
