@@ -307,6 +307,8 @@ function fmt(n){ return '$' + Number(n||0).toLocaleString('en-AU',{minimumFracti
 function fmt0(n){ return '$' + Math.round(Number(n||0)).toLocaleString('en-AU'); }
 function pct(n){ return (Math.round(Number(n||0)*10)/10) + '%'; }
 function esc(s){ s = String(s==null?'':s); return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+// For text inside a single-quoted JS string in an onclick="…" attribute
+function jsq(s){ return esc(String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r/g,'\\r').replace(/\n/g,'\\n')); }
 function ic(name){ return '<i class="ti '+name+'"></i>'; }  // Tabler icon markup (matches main app)
 function uuid(){ try{ if(crypto && crypto.randomUUID) return crypto.randomUUID(); }catch(e){} return 'id-' + Date.now() + '-' + Math.floor(Math.random()*1e9); }
 function num(v){ var n = parseFloat(v); return isNaN(n) ? 0 : n; }
@@ -932,7 +934,7 @@ function renderDashboard(){
         '<div class="metric"><div class="l">Net rental '+(ws.net<0?'loss':'income')+'</div><div class="v '+(ws.net<0?'neg':'pos')+'">'+(ws.net<0?'−':'')+fmt0(Math.abs(ws.net))+'</div></div>'+
         tiHtml +
       '</div>'+
-      '<div style="margin-top:14px"><button class="btn btn-sm" onclick="openPropForm(\''+p.id+'\')">Edit</button></div>'+
+      '<div style="margin-top:14px"><button class="btn btn-sm" onclick="openPropForm(\''+jsq(p.id)+'\')">Edit</button></div>'+
       '</div>';
   }
 
@@ -987,9 +989,9 @@ function renderProperties(){
         '<div class="metric"><div class="l">Equity</div><div class="v pos">'+fmt0(equityOf(p))+'</div></div>'+
       '</div>'+
       '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">'+
-        '<button class="btn btn-sm" onclick="openPropForm(\''+p.id+'\')">Edit</button>'+
+        '<button class="btn btn-sm" onclick="openPropForm(\''+jsq(p.id)+'\')">Edit</button>'+
         '<button class="btn btn-sm" onclick="go(\'tax\')">Tax report</button>'+
-        '<button class="btn btn-sm btn-ghost" style="color:var(--danger)" onclick="deleteProperty(\''+p.id+'\')">Delete</button>'+
+        '<button class="btn btn-sm btn-ghost" style="color:var(--danger)" onclick="deleteProperty(\''+jsq(p.id)+'\')">Delete</button>'+
       '</div></div>';
   }
   el.innerHTML = h + cards;
@@ -1449,22 +1451,22 @@ function formStep4(){
       var as=assets[a]; var k=as.id||('a'+a);
       var calc = as.method==='prime-cost' ? num(as.originalValue)/Math.max(1,num(as.effectiveLife)) : num(as.openingValue||as.originalValue)*(2/Math.max(1,num(as.effectiveLife)));
       runTotal += (as.annualDeduction!=null&&as.annualDeduction!=='')?num(as.annualDeduction):calc;
-      assetRows += '<div data-d40="'+k+'" class="card2" style="padding:12px;border-radius:10px;margin-bottom:8px">'+
-        fieldRow('Description','f_d40desc'+k,'text',as.description,'')+
+      assetRows += '<div data-d40="'+esc(k)+'" class="card2" style="padding:12px;border-radius:10px;margin-bottom:8px">'+
+        fieldRow('Description','f_d40desc'+esc(k),'text',as.description,'')+
         '<div class="grid grid-2">'+
-          fieldRow('Original value','f_d40val'+k,'number',as.originalValue,'class="mono"')+
-          fieldRow('Effective life (yrs)','f_d40life'+k,'number',as.effectiveLife,'class="mono"')+
+          fieldRow('Original value','f_d40val'+esc(k),'number',as.originalValue,'class="mono"')+
+          fieldRow('Effective life (yrs)','f_d40life'+esc(k),'number',as.effectiveLife,'class="mono"')+
         '</div>'+
-        '<label class="field"><span class="field-label">Method</span><select id="f_d40method'+k+'">'+
+        '<label class="field"><span class="field-label">Method</span><select id="f_d40method'+esc(k)+'">'+
           '<option value="diminishing"'+(as.method==='diminishing'?' selected':'')+'>Diminishing Value (200%)</option>'+
           '<option value="prime-cost"'+(as.method==='prime-cost'?' selected':'')+'>Prime Cost</option>'+
         '</select></label>'+
         '<div class="grid grid-2">'+
-          fieldRow('Start date','f_d40start'+k,'date',as.startDate,'')+
-          fieldRow('Opening WDV','f_d40wdv'+k,'number',as.openingValue,'class="mono"')+
+          fieldRow('Start date','f_d40start'+esc(k),'date',as.startDate,'')+
+          fieldRow('Opening WDV','f_d40wdv'+esc(k),'number',as.openingValue,'class="mono"')+
         '</div>'+
-        fieldRow('Annual deduction (override, optional)','f_d40ded'+k,'number',as.annualDeduction,'class="mono" placeholder="auto: '+(Math.round(calc*100)/100)+'"')+
-        '<button class="btn btn-sm btn-ghost" style="color:var(--danger)" onclick="removeD40(\''+k+'\')">Remove asset</button>'+
+        fieldRow('Annual deduction (override, optional)','f_d40ded'+esc(k),'number',as.annualDeduction,'class="mono" placeholder="auto: '+(Math.round(calc*100)/100)+'"')+
+        '<button class="btn btn-sm btn-ghost" style="color:var(--danger)" onclick="removeD40(\''+jsq(k)+'\')">Remove asset</button>'+
       '</div>';
     }
     content = srcToggle + uploadHtml + assetRows +
@@ -1582,10 +1584,10 @@ function renderTransactions(){
 
   // filter bar
   var propOpts='<option value="all">All properties</option>';
-  for(var i=0;i<PROPERTIES.length;i++) propOpts+='<option value="'+PROPERTIES[i].id+'"'+(TX_FILTER.property===PROPERTIES[i].id?' selected':'')+'>'+esc(PROPERTIES[i].address)+'</option>';
+  for(var i=0;i<PROPERTIES.length;i++) propOpts+='<option value="'+esc(PROPERTIES[i].id)+'"'+(TX_FILTER.property===PROPERTIES[i].id?' selected':'')+'>'+esc(PROPERTIES[i].address)+'</option>';
   var fysInData = availableFYs();
   var fyOpts='<option value="all">All years</option>';
-  for(var f=0;f<fysInData.length;f++) fyOpts+='<option value="'+fysInData[f]+'"'+(TX_FILTER.fy===fysInData[f]?' selected':'')+'>'+esc(fyLabel(fysInData[f]))+'</option>';
+  for(var f=0;f<fysInData.length;f++) fyOpts+='<option value="'+esc(fysInData[f])+'"'+(TX_FILTER.fy===fysInData[f]?' selected':'')+'>'+esc(fyLabel(fysInData[f]))+'</option>';
 
   var filter = '<div class="card"><div class="filterbar">'+
     '<label class="field"><span class="field-label">Property</span><select onchange="TX_FILTER.property=this.value;renderTransactions()">'+propOpts+'</select></label>'+
@@ -1640,8 +1642,8 @@ function renderTransactions(){
       var cls = t.type==='income'?'pos':'';
       var actions = t.kelda
         ? (PROPERTIES.length>1 ? keldaAssignSelect(t.kelda, t.propertyId) : '')
-        : '<button class="btn btn-sm" onclick="openTxForm(\''+t.id+'\')">Edit</button>'+
-          '<button class="btn btn-sm btn-ghost" style="color:var(--danger)" onclick="deleteTx(\''+t.id+'\')">×</button>';
+        : '<button class="btn btn-sm" onclick="openTxForm(\''+jsq(t.id)+'\')">Edit</button>'+
+          '<button class="btn btn-sm btn-ghost" style="color:var(--danger)" onclick="deleteTx(\''+jsq(t.id)+'\')">×</button>';
       listHtml += '<div class="tx-row">'+
         '<span style="font-size:20px;color:var(--muted)">'+ic(catIcon(t.category))+'</span>'+
         '<div class="desc"><div>'+esc(t.description||catLabel(t.category))+(t.kelda?' <span class="chip">Kelda</span>':'')+'</div>'+
@@ -1715,7 +1717,7 @@ function renderPnlView(){
 
   var propPicker='';
   if(PROPERTIES.length>1){
-    var opts=''; for(var j=0;j<PROPERTIES.length;j++) opts+='<option value="'+PROPERTIES[j].id+'"'+(PROPERTIES[j].id===PNL_PROP?' selected':'')+'>'+esc(PROPERTIES[j].address)+'</option>';
+    var opts=''; for(var j=0;j<PROPERTIES.length;j++) opts+='<option value="'+esc(PROPERTIES[j].id)+'"'+(PROPERTIES[j].id===PNL_PROP?' selected':'')+'>'+esc(PROPERTIES[j].address)+'</option>';
     propPicker='<label class="field"><span class="field-label">Property</span><select onchange="PNL_PROP=this.value;renderTransactions()">'+opts+'</select></label>';
   } else {
     propPicker='<div class="hint">'+esc(p.address)+'</div>';
@@ -1837,7 +1839,7 @@ function scheduleSummary(targets){
   var annRent=annualize(ri.rentAmount,ri.rentFrequency)+annualize(ri.otherAmount,ri.otherFrequency);
   var annExp=0; for(var i=0;i<es.length;i++) annExp+=annualize(es[i].amount,es[i].frequency);
   return '<div class="card card2"><div class="card-title">'+ic('ti-repeat')+' Recurring schedule '+
-    '<button class="btn btn-sm" style="margin-left:auto" onclick="openPropForm(\''+p.id+'\')">Edit</button></div>'+
+    '<button class="btn btn-sm" style="margin-left:auto" onclick="openPropForm(\''+jsq(p.id)+'\')">Edit</button></div>'+
     '<div class="metric-row">'+
       '<div class="metric"><div class="l">Rent &amp; recoveries (annual)</div><div class="v pos">'+fmt0(annRent)+'</div></div>'+
       '<div class="metric"><div class="l">Scheduled expenses (annual)</div><div class="v">'+fmt0(annExp)+'</div></div>'+
@@ -1868,7 +1870,7 @@ function vacancyLogCard(){
   for(var i=0;i<vlist.length;i++){
     var v=vlist[i]; var pName=(PROPERTIES.filter(function(p){return p.id===v.propertyId;})[0]||{}).address||'—';
     rows += '<tr><td>'+esc(pName)+'</td><td class="mono">'+esc(v.from)+' → '+esc(v.to)+'</td><td>'+esc(v.reason)+'</td>'+
-      '<td><button class="btn btn-sm btn-ghost" style="color:var(--danger)" onclick="deleteVacancy(\''+v.id+'\')">×</button></td></tr>';
+      '<td><button class="btn btn-sm btn-ghost" style="color:var(--danger)" onclick="deleteVacancy(\''+jsq(v.id)+'\')">×</button></td></tr>';
   }
   var table = vlist.length ? '<div class="table-wrap"><table><thead><tr><th>Property</th><th>Period</th><th>Reason</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>' : '<div class="hint">No vacancy periods logged. These reduce the rental apportionment factor.</div>';
   return '<div class="card"><div class="card-title">'+ic('ti-calendar')+' Vacancy log</div>'+table+
@@ -1877,7 +1879,7 @@ function vacancyLogCard(){
 }
 function openVacancyForm(){
   if(!PROPERTIES.length){ alert('Add a property first.'); return; }
-  var propOpts=''; for(var i=0;i<PROPERTIES.length;i++) propOpts+='<option value="'+PROPERTIES[i].id+'">'+esc(PROPERTIES[i].address)+'</option>';
+  var propOpts=''; for(var i=0;i<PROPERTIES.length;i++) propOpts+='<option value="'+esc(PROPERTIES[i].id)+'">'+esc(PROPERTIES[i].address)+'</option>';
   openSheet('<div class="sheet-head"><h3>Add vacancy period</h3><button class="x-btn" onclick="closeSheet()">×</button></div>'+
     '<label class="field"><span class="field-label">Property</span><select id="v_prop">'+propOpts+'</select></label>'+
     '<div class="grid grid-2">'+
@@ -1912,7 +1914,7 @@ function openTxForm(id, presetType){
 var TXFORM=null;
 function renderTxForm(){
   var tx=TXFORM;
-  var propOpts=''; for(var i=0;i<PROPERTIES.length;i++) propOpts+='<option value="'+PROPERTIES[i].id+'"'+(tx.propertyId===PROPERTIES[i].id?' selected':'')+'>'+esc(PROPERTIES[i].address)+'</option>';
+  var propOpts=''; for(var i=0;i<PROPERTIES.length;i++) propOpts+='<option value="'+esc(PROPERTIES[i].id)+'"'+(tx.propertyId===PROPERTIES[i].id?' selected':'')+'>'+esc(PROPERTIES[i].address)+'</option>';
   var cats = tx.type==='income'?INCOME_CATS:EXPENSE_CATS;
   var catOpts=''; for(var c=0;c<cats.length;c++) catOpts+='<option value="'+cats[c][0]+'"'+(tx.category===cats[c][0]?' selected':'')+'>'+esc(cats[c][1])+'</option>';
   var fy = tx.date?fyOf(tx.date):'';
@@ -1964,9 +1966,9 @@ function renderTax(){
     return;
   }
   var fys=availableFYs();
-  var fyOpts=''; for(var i=0;i<fys.length;i++) fyOpts+='<option value="'+fys[i]+'"'+(SETTINGS.financialYear===fys[i]?' selected':'')+'>'+esc(fyLabel(fys[i]))+'</option>';
+  var fyOpts=''; for(var i=0;i<fys.length;i++) fyOpts+='<option value="'+esc(fys[i])+'"'+(SETTINGS.financialYear===fys[i]?' selected':'')+'>'+esc(fyLabel(fys[i]))+'</option>';
   var propOpts='<option value="all">All properties</option>';
-  for(var p=0;p<PROPERTIES.length;p++) propOpts+='<option value="'+PROPERTIES[p].id+'"'+(TAX_PROP===PROPERTIES[p].id?' selected':'')+'>'+esc(PROPERTIES[p].address)+'</option>';
+  for(var p=0;p<PROPERTIES.length;p++) propOpts+='<option value="'+esc(PROPERTIES[p].id)+'"'+(TAX_PROP===PROPERTIES[p].id?' selected':'')+'>'+esc(PROPERTIES[p].address)+'</option>';
 
   var controls='<div class="card no-print"><div class="filterbar">'+
     '<label class="field"><span class="field-label">Financial year</span><select onchange="SETTINGS.financialYear=this.value;save(K.settings,SETTINGS);renderTax()">'+fyOpts+'</select></label>'+
@@ -2192,7 +2194,7 @@ function drawCharts(targets, selFy){
    ================================================================= */
 function renderSettings(){
   var el=document.getElementById('page-settings');
-  var fyOpts=''; for(var i=0;i<ALL_FYS.length;i++) fyOpts+='<option value="'+ALL_FYS[i]+'"'+(SETTINGS.financialYear===ALL_FYS[i]?' selected':'')+'>'+esc(fyLabel(ALL_FYS[i]))+'</option>';
+  var fyOpts=''; for(var i=0;i<ALL_FYS.length;i++) fyOpts+='<option value="'+esc(ALL_FYS[i])+'"'+(SETTINGS.financialYear===ALL_FYS[i]?' selected':'')+'>'+esc(fyLabel(ALL_FYS[i]))+'</option>';
 
   var fy=SETTINGS.financialYear, bands=taxBands(fy);
   var brRows=''; for(var b=0;b<bands.length;b++){ brRows+='<tr><td>'+esc(bands[b][0])+'</td><td>'+bands[b][1]+'%</td><td>'+withMedicare(bands[b][1])+'%</td></tr>'; }

@@ -27,11 +27,72 @@
 //  Writing guide: docs/specs/whats-new.md §6.
 // ═══════════════════════════════════════════════════════════════
 
-var APP_VERSION = '2.15.0';
+var APP_VERSION = '2.16.0';
 
 // Newest first. `date` is ISO YYYY-MM-DD. `notes` is a short list
 // of human-readable highlights shown in the Settings history.
 var APP_CHANGELOG = [
+  {
+    version: '2.16.0',
+    date: '2027-01-02',
+    title: 'Password-protected backups',
+    headline: 'Lock your backup files with a password',
+    highlight: true,
+    benefits: [
+      'Choose a password when you back up, so the file stays private in email or cloud storage',
+      'Restoring asks for the password, and older backups still restore as before',
+      'Kelda never keeps the password, so store it somewhere safe: a forgotten one can’t be recovered',
+    ],
+    link: { page: 'export', label: 'Back up now' },
+    notes: [
+      'Back up now asks whether to protect the file with a password of at least 8 characters, or download it without one',
+      'A protected backup is encrypted on this device (AES-GCM, with a key made from your password), and nothing in the file is readable without it',
+      'The backup password is separate from your PIN, and Kelda can’t recover it',
+    ],
+  },
+  {
+    version: '2.15.2',
+    date: '2027-01-02',
+    title: 'The rest of the figure fixes',
+    headline: 'Figures now agree across every page',
+    highlight: true,
+    benefits: [
+      'Net worth, debts, goals and bank account figures use the right balances, dates and signs',
+      'Imported accounts show their names, and deleting things no longer leaves parts behind',
+      'Borrowing Power splits income by type and person, with this year’s HELP repayment rates',
+    ],
+    notes: [
+      'The classic dashboard pro-rates budgets like the Budget page, and no longer adds debts to total assets',
+      'Net worth shows investments as their own row and the offset account once',
+      'The monthly CSV export leaves out transfers, and imported bank accounts match your accounts by name',
+      'Deleting a transaction removes its transfer pair, and deleted built-in rules stay deleted',
+      'Deleting a subcategory can be undone, and deleting a category removes its rules',
+      'Goals use a 6-month pace and say when a balance is old; editing a past month keeps that month’s date',
+      'Debt labels show icons, payoff dates count the offset, and debt to income uses whole months',
+      'Insurance remembers the needs analysis and lets you set each person’s share of the mortgage',
+      'Top Holdings groups purchases of the same investment',
+      'Super records a history point when you finish editing, and the drawdown is in today’s dollars',
+      'Graphs labels, year comparisons, zero values on Mortgage, Tax for one person and Quick Start ticks are fixed',
+    ],
+  },
+  {
+    version: '2.15.1',
+    date: '2027-01-02',
+    title: 'Safer imports and clearer PIN wording',
+    headline: 'Imported files and backups can no longer change how Kelda behaves',
+    highlight: false,
+    benefits: [
+      'Names and descriptions from bank files and backups always show as plain text',
+      'Insurance document links only open web addresses',
+      'Setup and Settings now say plainly that the PIN locks the screen and doesn’t encrypt your data',
+    ],
+    notes: [
+      'Text from imports, backups and forms is escaped everywhere Kelda shows it, including buttons and the insurance report',
+      'The site now sends a content security policy, so Kelda can only load and send data to its own address',
+      'A policy document link that isn’t a web address shows as text instead of a link',
+      'The PIN wording in setup, sign-in and Settings says what it protects: the screen, not the data itself',
+    ],
+  },
   {
     version: '2.15.0',
     date: '2027-01-02',

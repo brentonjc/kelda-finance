@@ -74,10 +74,10 @@ function renderAssets() {
     bankRows.map(function(r) {
       var carried = r.carriedFrom ? '<span class="dr-carried">as of ' + esc(ctMonthLabel(r.carriedFrom)) + '</span>' : '';
       if (r.noRate) {
-        return '<div class="dr"><span class="dr-k">' + iconTag(r.icon) + ' ' + r.label
+        return '<div class="dr"><span class="dr-k">' + iconTag(r.icon) + ' ' + esc(r.label)
           + '<span class="dr-carried">Not counted: add a ' + esc(r.noRate) + ' exchange rate in Settings</span></span><span class="dr-v">—</span></div>';
       }
-      return '<div class="dr"><span class="dr-k">' + iconTag(r.icon) + ' ' + r.label + carried + '</span><span class="dr-v">' + fmt(r.value) + '</span></div>';
+      return '<div class="dr"><span class="dr-k">' + iconTag(r.icon) + ' ' + esc(r.label) + carried + '</span><span class="dr-v">' + fmt(r.value) + '</span></div>';
     }).join('')
     + (Math.abs(nw.cash.moved) >= 0.005
       ? '<div class="dr"><span class="dr-k">' + ICON('arrows-exchange') + ' Income and spending since<span class="dr-carried">after those balances</span></span><span class="dr-v">' + fmt(nw.cash.moved) + '</span></div>' : '')
@@ -92,8 +92,8 @@ function renderAssets() {
   var supTotal = supB + supS;
 
   document.getElementById('assets-super').innerHTML =
-    '<div class="dr"><span class="dr-k">' + ICON('briefcase') + ' ' + getUserName('brenton') + '</span><span class="dr-v">' + fmt(supB) + '</span></div>'
-    + (p2 ? '<div class="dr"><span class="dr-k">' + ICON('briefcase') + ' ' + getUserName('shelley') + '</span><span class="dr-v">' + fmt(supS) + '</span></div>' : '')
+    '<div class="dr"><span class="dr-k">' + ICON('briefcase') + ' ' + esc(getUserName('brenton')) + '</span><span class="dr-v">' + fmt(supB) + '</span></div>'
+    + (p2 ? '<div class="dr"><span class="dr-k">' + ICON('briefcase') + ' ' + esc(getUserName('shelley')) + '</span><span class="dr-v">' + fmt(supS) + '</span></div>' : '')
     + '<div class="dr dr--total">'
     + '<span class="dr-k">Total Super</span>'
     + '<span class="dr-v tone-pink">' + fmt(supTotal) + '</span></div>';
@@ -101,12 +101,11 @@ function renderAssets() {
   // ── Property (supports multiple properties — sums across all of them) ──
   var mortProps = (MORTGAGE && MORTGAGE.properties && MORTGAGE.properties.length)
     ? MORTGAGE.properties : (MORTGAGE && MORTGAGE.homeValue ? [MORTGAGE] : []);
-  var hv = 0, mb = 0, off = 0, pp = 0;
+  // The offset account is cash, so it's shown once, under Bank, and not again here
+  var hv = 0, mb = 0;
   mortProps.forEach(function(p) {
     hv += Number(p.homeValue) || 0;
     mb += Number(p.balance) || 0;
-    off += Number(p.offset) || 0;
-    pp += Number(p.purchasePrice) || 0;
   });
   var eq = hv - mb;
 
@@ -125,7 +124,7 @@ function renderAssets() {
   }
 
   var propertyRowsHtml = mortProps.map(function(p) {
-    var pHv = Number(p.homeValue) || 0, pMb = Number(p.balance) || 0, pOff = Number(p.offset) || 0, pPp = Number(p.purchasePrice) || 0;
+    var pHv = Number(p.homeValue) || 0, pMb = Number(p.balance) || 0, pPp = Number(p.purchasePrice) || 0;
     var pEq = pHv - pMb;
     var ai = acqInfo(p.acquiredDate);
     var gainHtml = '';
@@ -136,10 +135,9 @@ function renderAssets() {
         + (gain >= 0 ? '+' : '') + fmt(gain) + ' (' + (gain >= 0 ? '+' : '') + gainPct + '%)</span></div>';
     }
     return '<div class="as-prop">'
-      + (mortProps.length > 1 ? '<div class="dr-k as-prop-name">' + ICON('home-2') + ' ' + (p.name || 'Property') + '</div>' : '')
+      + (mortProps.length > 1 ? '<div class="dr-k as-prop-name">' + ICON('home-2') + ' ' + esc(p.name || 'Property') + '</div>' : '')
       + '<div class="dr"><span class="dr-k">Home Value</span><span class="dr-v">' + fmt(pHv) + '</span></div>'
       + '<div class="dr"><span class="dr-k">Mortgage</span><span class="dr-v tone-danger">-' + fmt(pMb) + '</span></div>'
-      + (pOff ? '<div class="dr"><span class="dr-k">Offset</span><span class="dr-v tone-green">' + fmt(pOff) + '</span></div>' : '')
       + (ai ? '<div class="dr"><span class="dr-k">Acquired</span><span class="dr-v">' + ai.date + ' · ' + ai.hold + '</span></div>' : '')
       + gainHtml
       + '<div class="dr"><span class="dr-k">Equity</span><span class="dr-v tone-pink">' + fmt(pEq) + '</span></div>'
@@ -153,8 +151,15 @@ function renderAssets() {
       + '<span class="dr-v tone-pink">' + fmt(eq) + '</span></div>'
     : '<div class="empty empty--pad12"><p>Add mortgage details</p></div>';
 
-  // eqVal still used in grossAssets calculation — equities tile removed from page view
+  // ── Investments ───────────────────────────────────────────
+  // Counted in gross assets and net worth, so shown as a row of its own too
   var eqVal = nw.cents.equities;
+  var eqEl = document.getElementById('assets-equities');
+  if (eqEl) {
+    eqEl.innerHTML = '<div class="dr dr--total">'
+      + '<span class="dr-k">Total Investments</span>'
+      + '<span class="dr-v tone-pink">' + fmt(eqVal) + '</span></div>';
+  }
 
   // ── Liabilities summary card ──────────────────────────────
   var liabSegs  = _assetsLiabSegments();

@@ -118,6 +118,17 @@ function ctMonthOpts(sel){
   return o;
 }
 
+// The date a balance typed over in a month's row counts from. A past month's balance is its
+// closing balance, so it keeps the date it already had (or that month's last day), rather
+// than reading as updated today. This month's is as of today.
+function ctEditDate(acctId, month) {
+  if (month >= ctTodayYM()) return ctTodayISO();
+  var had = CT_DATES[acctId] && CT_DATES[acctId][month];
+  if (had) return had;
+  var end = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0);
+  return end.getFullYear() + '-' + String(end.getMonth() + 1).padStart(2, '0') + '-' + String(end.getDate()).padStart(2, '0');
+}
+
 function ctSaveEntry(acctId, month, value, entryDate) {
   if (!CT[acctId]) CT[acctId] = {};
   var v = parseFloat(value);
@@ -125,7 +136,7 @@ function ctSaveEntry(acctId, month, value, entryDate) {
     CT[acctId][month] = v;
     // Save the entry date (when the user actually logged this balance)
     if (!CT_DATES[acctId]) CT_DATES[acctId] = {};
-    CT_DATES[acctId][month] = entryDate || ctTodayISO();
+    CT_DATES[acctId][month] = entryDate || ctEditDate(acctId, month);
     save(K.ctdates, CT_DATES);
   } else {
     delete CT[acctId][month];
@@ -193,9 +204,11 @@ function ctDeleteAccount(id) {
   if (a.isCore) { toast('⚠️ Core accounts cannot be deleted here — manage in Settings'); return; }
   if (!confirm('Delete "' + a.name + '"?\nBalance data for this account will also be removed.')) return;
   if (typeof goalsAccountRemoved === 'function') goalsAccountRemoved(id); // before its balances go
-  // Remove balance data for this account
+  // Remove balance data for this account, with the dates those balances were entered
   delete CT[id]; // CT is { acctId: { 'YYYY-MM': balance } }
+  delete CT_DATES[id];
   try { save(K.ct, CT); } catch(e) {}
+  try { save(K.ctdates, CT_DATES); } catch(e) {}
   ACCOUNTS = ACCOUNTS.filter(function(x){ return x.id !== id; });
   try { save(K.accounts, ACCOUNTS); } catch(e) {}
   renderCashTracker();
@@ -257,7 +270,7 @@ function ctRenderAcct(a) {
   var dates  = CT_DATES[a.id] || {};
   var months = Object.keys(data).sort();
   var label  = ctLabel(a);
-  var latest = months.length ? data[months[months.length - 1]] : 0;
+  var latestMo = months.length ? months[months.length - 1] : null;
   var nowYM  = ctTodayYM(); // FIX: was new Date().toISOString().slice(0,7) — UTC offset bug
 
   var rows = '';
@@ -284,11 +297,11 @@ function ctRenderAcct(a) {
       }
       rows += '<div class="mo-row">'
         + '<div class="mo-lbl">' + ml + entryDateLbl + '</div>'
-        + '<input class="mo-inp" type="number" step="100" value="' + bal + '"'
-        + ' onchange="ctSaveEntry(\'' + a.id + '\',\'' + m + '\',this.value)"'
+        + '<input class="mo-inp" type="number" step="100" value="' + esc(bal) + '"'
+        + ' onchange="ctSaveEntry(\'' + jsq(a.id) + '\',\'' + jsq(m) + '\',this.value)"'
         + ' inputmode="decimal"/>'
         + '<div class="mo-ch ' + cls + '">' + dt + '</div>'
-        + '<button class="del-btn" onclick="ctDelEntry(\'' + a.id + '\',\'' + m + '\')">' + ICON('trash') + '</button>'
+        + '<button class="del-btn" onclick="ctDelEntry(\'' + jsq(a.id) + '\',\'' + jsq(m) + '\')">' + ICON('trash') + '</button>'
         + '</div>';
     }
   }
@@ -303,32 +316,43 @@ function ctRenderAcct(a) {
 
   // Delete button — only for non-core custom accounts
   var deleteBtn = (!acctObj.isCore && acctObj.id)
-    ? '<button class="ct-acct-del" onclick="ctDeleteAccount(\'' + a.id + '\')" title="Delete account">' + ICON('trash') + '</button>'
+    ? '<button class="ct-acct-del" onclick="ctDeleteAccount(\'' + jsq(a.id) + '\')" title="Delete account">' + ICON('trash') + '</button>'
     : '';
 
-  el.innerHTML = '<div class="acct-hd" style="background:' + a.light + '">'
-    + '<div class="acct-ic" style="background:' + a.color + '">' + iconTag(a.icon) + '</div>'
+  el.innerHTML = '<div class="acct-hd" style="background:' + esc(a.light) + '">'
+    + '<div class="acct-ic" style="background:' + esc(a.color) + '">' + iconTag(a.icon) + '</div>'
     + '<div class="acct-meta">'
-    + '<div class="acct-title" style="color:' + a.color + '">' + label + '</div>'
-    + '<div class="acct-sub" style="color:' + a.color + '">' + subLine + '</div>'
+    + '<div class="acct-title" style="color:' + esc(a.color) + '">' + esc(label) + '</div>'
+    + '<div class="acct-sub" style="color:' + esc(a.color) + '">' + esc(subLine) + '</div>'
     + '</div>'
-    + '<div class="acct-total" style="color:' + a.color + '">' + fmt(latest) + '</div>'
+    + '<div class="acct-total" style="color:' + esc(a.color) + '">' + ctHeaderTotal(a.id, latestMo) + '</div>'
     + deleteBtn
     + '</div>'
     + '<div class="acct-body">' + rows
     + (typeof bsHistoryHtml === 'function' ? bsHistoryHtml(a.id, false) : '')
     + '<div class="add-mo-row">'
     + '<div><label class="lbl lbl--xs">Month</label>'
-    + '<select id="ct-add-m-' + a.id + '">' + ctMonthOpts(nowYM) + '</select></div>'
+    + '<select id="ct-add-m-' + esc(a.id) + '">' + ctMonthOpts(nowYM) + '</select></div>'
     + '<div><label class="lbl lbl--xs">Closing Balance</label>'
-    + '<input type="number" id="ct-add-b-' + a.id + '" placeholder="e.g. 85000" step="100"'
+    + '<input type="number" id="ct-add-b-' + esc(a.id) + '" placeholder="e.g. 85000" step="100"'
     + ' class="ct-add-bal" inputmode="decimal"'
-    + ' onkeydown="if(event.key===\'Enter\')ctAddMonth(\'' + a.id + '\')" /></div>'
+    + ' onkeydown="if(event.key===\'Enter\')ctAddMonth(\'' + jsq(a.id) + '\')" /></div>'
     + '<div><label class="lbl lbl--xs">Date Updated</label>'
-    + '<input type="date" id="ct-add-d-' + a.id + '" value="' + ctTodayISO() + '" class="ct-add-date"/></div>'
-    + '<button class="btn btn-primary btn-sm ct-add-btn" onclick="ctAddMonth(\'' + a.id + '\')">＋ Add</button>'
+    + '<input type="date" id="ct-add-d-' + esc(a.id) + '" value="' + ctTodayISO() + '" class="ct-add-date"/></div>'
+    + '<button class="btn btn-primary btn-sm ct-add-btn" onclick="ctAddMonth(\'' + jsq(a.id) + '\')">＋ Add</button>'
     + '</div>'
     + '</div>';
+}
+
+// A card header's balance for month mo: A$ as it counts in totals, a credit card as owed, or
+// the amount in its own currency when there's no exchange rate (US$1,000 isn't A$1,000)
+function ctHeaderTotal(acctId, mo) {
+  if (!mo) return fmt(0);
+  var b = ctAudBalanceAt(acctId, mo);
+  if (!b.noRate) return fmt(b.value);
+  var acct = ACCOUNTS.find(function(x) { return x.id === acctId; }) || {};
+  var raw = ctBalanceAt(acctId, mo).value;
+  return esc(b.currency) + ' ' + fmt(/credit/i.test(acct.acctType || '') ? -Math.abs(raw) : raw);
 }
 
 function ctRenderSummary(){
@@ -345,8 +369,8 @@ function ctRenderSummary(){
   });
   let html='<div class="stat stat-pink"><div class="sl">Combined Total</div><div class="sv">'+fmt(grand)+'</div><div class="ss">All '+CT_ACCTS.length+' accounts</div></div>';
   if(byOwner.shared>0){html+='<div class="stat stat-purple"><div class="sl">Shared</div><div class="sv">'+fmt(byOwner.shared)+'</div><div class="ss">Shared accounts</div></div>';}
-  if(byOwner.brenton>0){html+='<div class="stat stat-rose"><div class="sl">'+getUserName('brenton')+'</div><div class="sv">'+fmt(byOwner.brenton)+'</div><div class="ss">'+getUserName('brenton')+' accounts</div></div>';}
-  if(byOwner.shelley>0){html+='<div class="stat stat-dark"><div class="sl">'+getUserName('shelley')+'</div><div class="sv">'+fmt(byOwner.shelley)+'</div><div class="ss">'+getUserName('shelley')+' accounts</div></div>';}
+  if(byOwner.brenton>0){html+='<div class="stat stat-rose"><div class="sl">'+esc(getUserName('brenton'))+'</div><div class="sv">'+fmt(byOwner.brenton)+'</div><div class="ss">'+esc(getUserName('brenton'))+' accounts</div></div>';}
+  if(byOwner.shelley>0){html+='<div class="stat stat-dark"><div class="sl">'+esc(getUserName('shelley'))+'</div><div class="sv">'+fmt(byOwner.shelley)+'</div><div class="ss">'+esc(getUserName('shelley'))+' accounts</div></div>';}
   el.innerHTML=html;
 }
 
@@ -438,7 +462,7 @@ function ctRenderNet(){
     grandNow+=now;if(prev!==null)grandPrev+=prev;
     const diff=prev!==null?now-prev:null;
     const ds=diff===null?'—':`<span class="ct-diff ${diff>=0?'tone-green':'tone-danger'}">${diff>=0?'+':''}${fmt(diff)}</span>`;
-    rows+='<div class="dr"><div class="dr-k">'+iconTag(a.icon)+' '+ctLabel(a)+carried+'</div><div class="ct-net-r"><div class="dr-v">'+(nowBal.noRate?'—':fmt(now))+'</div><div class="ct-net-diff">'+ds+'</div></div></div>';
+    rows+='<div class="dr"><div class="dr-k">'+iconTag(a.icon)+' '+esc(ctLabel(a))+carried+'</div><div class="ct-net-r"><div class="dr-v">'+(nowBal.noRate?'—':fmt(now))+'</div><div class="ct-net-diff">'+ds+'</div></div></div>';
   });
   const gd=grandNow-grandPrev;
   rows+=`<div class="dr ct-net-total">

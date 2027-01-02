@@ -165,20 +165,8 @@ function unlock(){
     renderD293Section();
     syncOffsetToMortgage();
     renderRateSensitivity();
-    // Pre-fill life insurance fields from super/mortgage data
-    if (MORTGAGE.balance) {
-      const half = MORTGAGE.balance / 2;
-      ['li-b-mortgage','li-s-mortgage'].forEach(id => {
-        const e = document.getElementById(id);
-        if (e && !e.value) e.value = half;
-      });
-    }
-    if (SUPER.b?.balance) { const e=document.getElementById('li-b-assets'); if(e&&!e.value) e.value=SUPER.b.balance; }
-    if (SUPER.s?.balance) { const e=document.getElementById('li-s-assets'); if(e&&!e.value) e.value=SUPER.s.balance; }
-    if (SUPER.b?.salary)  { const e=document.getElementById('li-b-income'); if(e&&!e.value) e.value=SUPER.b.salary; }
-    if (SUPER.s?.salary)  { const e=document.getElementById('li-s-income'); if(e&&!e.value) e.value=SUPER.s.salary; }
-    if (SUPER.b?.age)     { const e=document.getElementById('li-b-age'); if(e&&!e.value) e.value=SUPER.b.age; }
-    if (SUPER.s?.age)     { const e=document.getElementById('li-s-age'); if(e&&!e.value) e.value=SUPER.s.age; }
+    // Life insurance needs inputs: the saved ones, else pre-filled from super/mortgage data
+    liInitNeeds();
     calcLifeNeeds();
   }, 300);
 }

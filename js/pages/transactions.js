@@ -50,7 +50,7 @@ function txFillForm(t){
   v('tx-name', t.name||'');
   v('tx-amount', t.amount!=null?t.amount:'');
   v('tx-desc', t.description||'');
-  v('tx-account', t.account||'');
+  populateTxAcctSelect(txAcctKey(t));
   v('tx-person', t.person||'brenton');
   populateCatSelect();
   if(t.catId||t.category){ v('tx-cat', catIdFor(t.catId||t.category)); refreshSubcatSelect(); }
@@ -69,7 +69,7 @@ function openTxModal(id){
     // New entry: expense is the common case. Clear leftovers from a previous edit;
     // otherwise keep a cancelled draft so an accidental close doesn't lose typing.
     if(_txModalWasEdit) txFillForm({type:'expense'});
-    else { var ty=document.getElementById('tx-type'); if(ty)ty.value='expense'; populateCatSelect(); }
+    else { var ty=document.getElementById('tx-type'); if(ty)ty.value='expense'; populateCatSelect(); var ta=document.getElementById('tx-account'); populateTxAcctSelect(ta?ta.value:''); }
     var d=document.getElementById('tx-date'); if(d&&!d.value)d.value=today();
   }
   _txModalWasEdit=!!t;
@@ -197,7 +197,9 @@ function addTx(){
   if(typeof qsCheckAndAutoComplete==='function')qsCheckAndAutoComplete();
 }
 
-function delTx(id){TX=TX.filter(t=>t.id!==id);save(K.tx,TX);renderTx();toast('🗑️ Deleted');}
+// Its transfer pair goes with it (transfers.js), so the pair isn't left counting a
+// transaction that's gone
+function delTx(id){TX=TX.filter(t=>t.id!==id);save(K.tx,TX);if(typeof trRemovePairsFor==='function')trRemovePairsFor([id]);renderTx();toast('🗑️ Deleted');}
 
 
 function inlineAssignAccount(sel) {
@@ -238,7 +240,7 @@ function txFilterCatChanged() {
       .sort();
   }
   subSel.innerHTML = '<option value="">All Subcategories</option>'
-    + subcats.map(function(s) { return '<option value="' + s + '">' + s + '</option>'; }).join('');
+    + subcats.map(function(s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
 }
 
 function buildTxCatFilter() {
@@ -255,8 +257,8 @@ function buildTxCatFilter() {
   });
   sel.innerHTML = '<option value="">All Categories</option>'
     + visible.map(function(c) {
-        return '<option value="' + c.id + '"' + (c.id === cur ? ' selected' : '') + '>'
-          + c.name + '</option>';
+        return '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>'
+          + esc(c.name) + '</option>';
       }).join('');
 }
 
@@ -265,7 +267,60 @@ function buildMonthFilter(){
   if(!sel)return;
   const months=[...new Set(TX.map(t=>t.date.slice(0,7)))].sort().reverse();
   const cur=sel.value;
-  sel.innerHTML='<option value="">All Time</option>'+months.map(m=>`<option value="${m}" ${m===cur?'selected':''}>${new Date(m+'-02').toLocaleString('default',{month:'long',year:'numeric'})}</option>`).join('');
+  sel.innerHTML='<option value="">All Time</option>'+months.map(m=>`<option value="${esc(m)}" ${m===cur?'selected':''}>${new Date(m+'-02').toLocaleString('default',{month:'long',year:'numeric'})}</option>`).join('');
+}
+
+// ── Accounts ──────────────────────────────────────────────────
+// A transaction's account is a Bank Accounts id (ACCOUNTS). Before, this page used fixed
+// codes (offset, home, brenton, shelley, joint) that didn't match the real ids, and an
+// import saved the file's own text, so most accounts showed as "—".
+// Old codes still read: brenton and shelley were the two savings accounts (as networth.js
+// reads them), joint was "Joint / Other". Any other text is shown as it was saved.
+var TX_LEGACY_ACCT = { brenton: 'sav1', shelley: 'sav2' };
+function txAccounts(){ return (typeof ACCOUNTS !== 'undefined' && ACCOUNTS) || []; }
+function txAcctById(id){ return txAccounts().find(function(a){ return a.id === id; }) || null; }
+// The ACCOUNTS id a transaction belongs to, or its saved text when it matches none
+function txAcctKey(t){
+  var a = String((t && t.account) || '');
+  if (!a || txAcctById(a)) return a;
+  var legacy = TX_LEGACY_ACCT[a];
+  return legacy && txAcctById(legacy) ? legacy : a;
+}
+function txAcctLabelFor(key){
+  if (!key) return '—';
+  var acct = txAcctById(key);
+  if (acct) return acct.name || acct.id;
+  if (key === 'brenton' || key === 'shelley') return getUserName(key) + ' Savings';
+  if (key === 'joint') return 'Joint / Other';
+  return key;
+}
+function txAcctLabel(t){ return txAcctLabelFor(txAcctKey(t)); }
+// Options: every account, then any saved text that matches none (so it can still be picked)
+function txAcctOptions(extraKeys, cur, placeholder){
+  var seen = {}, html = '<option value="">' + esc(placeholder) + '</option>';
+  txAccounts().forEach(function(a){
+    seen[a.id] = true;
+    html += '<option value="' + esc(a.id) + '"' + (a.id === cur ? ' selected' : '') + '>' + esc(a.name || a.id) + '</option>';
+  });
+  (extraKeys || []).forEach(function(k){
+    if (!k || seen[k]) return; seen[k] = true;
+    html += '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(txAcctLabelFor(k)) + '</option>';
+  });
+  return html;
+}
+function buildAcctFilter(){
+  const sel=document.getElementById('tx-filter-account');
+  if(!sel)return;
+  const cur=sel.value;
+  const keys=[...new Set(TX.map(txAcctKey))].sort();
+  sel.innerHTML=txAcctOptions(keys,cur,'All Accounts');
+  if(cur)sel.value=cur;
+}
+function populateTxAcctSelect(cur){
+  const sel=document.getElementById('tx-account');
+  if(!sel)return;
+  sel.innerHTML=txAcctOptions([cur],cur,'— Select Account —');
+  sel.value=cur||'';
 }
 
 // Shared date formatter + cache. Dates repeat heavily across rows, so a cached
@@ -296,14 +351,10 @@ function txHydrateSelect(sel){
   } else if (field === 'subcat') {
     sel.innerHTML = '<option value="">—</option>'
       + getSubcats(t.catId || t.category).map(function(s){
-          return '<option value="' + s + '"' + (t.subcat === s ? ' selected' : '') + '>' + s + '</option>';
+          return '<option value="' + esc(s) + '"' + (t.subcat === s ? ' selected' : '') + '>' + esc(s) + '</option>';
         }).join('');
   } else if (field === 'account') {
-    var labels = { offset:'Offset', home:'Home', brenton:getUserName('brenton'), shelley:getUserName('shelley'), joint:'Joint' };
-    sel.innerHTML = '<option value="">—</option>'
-      + ['offset','home','brenton','shelley','joint'].map(function(a){
-          return '<option value="' + a + '"' + (((t.account||t.person||'') === a) ? ' selected' : '') + '>' + labels[a] + '</option>';
-        }).join('');
+    sel.innerHTML = txAcctOptions([txAcctKey(t)], txAcctKey(t), '—');
   }
   if (cur) sel.value = cur;
 }
@@ -337,27 +388,26 @@ function txMakeRow(t){
   tr.addEventListener('click',function(e){txRowTap(e,t.id);});
   const isTr=isTransfer(t);
   if(isTr)tr.classList.add('transfer-excluded-row');
-  const personBadge=t.type==='income'?'<span class="tx-person-badge">'+(t.person==='brenton'?getUserName('brenton').charAt(0):t.person==='shelley'?getUserName('shelley').charAt(0):'J')+'</span>':'';
+  const personBadge=t.type==='income'?'<span class="tx-person-badge">'+esc(t.person==='brenton'?getUserName('brenton').charAt(0):t.person==='shelley'?getUserName('shelley').charAt(0):'J')+'</span>':'';
   const amtSign=t.type==='income'?'+':'-';
   const dateStr=txFmtDate(t.date);
   // Lazy selects: render only the current value; full lists build on interaction.
   const curCatId=catIdFor(t.catId||t.category);
   const curCatName=catNameFor(curCatId);
   const curSub=t.subcat||'';
-  const acctLabels={offset:'Offset',home:'Home',brenton:getUserName('brenton'),shelley:getUserName('shelley'),joint:'Joint'};
-  const curAcct=t.account||t.person||'';
-  const curAcctLabel=acctLabels[curAcct]||'—';
+  const curAcct=txAcctKey(t);
+  const curAcctLabel=txAcctLabelFor(curAcct);
   const lazyAttrs='onmousedown="txHydrateSelect(this)" onfocus="txHydrateSelect(this)"';
-  tr.innerHTML='<td><input type="checkbox" class="tx-check tx-row-check" data-id="'+t.id+'"'+(_txSelected.has(t.id)?' checked':'')+' onchange="onTxRowCheck(this)" title="Select"/></td>'
+  tr.innerHTML='<td><input type="checkbox" class="tx-check tx-row-check" data-id="'+esc(t.id)+'"'+(_txSelected.has(t.id)?' checked':'')+' onchange="onTxRowCheck(this)" title="Select"/></td>'
     +'<td>'+dateStr+'</td>'
     +'<td><span class="badge '+(t.type==='income'?'b-income':'b-expense')+'">'+(t.type==='income'?'Income':'Expense')+'</span>'+personBadge+(isTr?' <span class="badge b-transfer">'+ICON('refresh')+'</span>':'')+'</td>'
     +'<td class="tx-cell-clip tx-cell-name"'+(t.name?' title="'+esc(t.name)+'"':'')+'>'+(t.name?esc(t.name):'—')+(typeof taxTxBadge==='function'?taxTxBadge(t):'')+'</td>'
-    +'<td><select class="tx-cat-sel" data-id="'+t.id+'" data-field="cat" '+lazyAttrs+' onchange="inlineAssignCat(this)"><option value="'+curCatId+'" selected>'+curCatName+'</option></select></td>'
-    +'<td><select class="tx-cat-sel" data-id="'+t.id+'" data-field="subcat" '+lazyAttrs+' onchange="inlineAssignSubcat(this)"><option value="'+curSub+'" selected>'+(curSub||'—')+'</option></select></td>'
-    +'<td class="tx-desc-cell"'+(t.description?' title="'+esc(t.description)+'"':'')+'>'+(t.description||'—')+'</td>'
-    +'<td><select class="tx-cat-sel" data-id="'+t.id+'" data-field="account" '+lazyAttrs+' onchange="inlineAssignAccount(this)"><option value="'+curAcct+'" selected>'+curAcctLabel+'</option></select></td>'
+    +'<td><select class="tx-cat-sel" data-id="'+esc(t.id)+'" data-field="cat" '+lazyAttrs+' onchange="inlineAssignCat(this)"><option value="'+esc(curCatId)+'" selected>'+esc(curCatName)+'</option></select></td>'
+    +'<td><select class="tx-cat-sel" data-id="'+esc(t.id)+'" data-field="subcat" '+lazyAttrs+' onchange="inlineAssignSubcat(this)"><option value="'+esc(curSub)+'" selected>'+esc(curSub||'—')+'</option></select></td>'
+    +'<td class="tx-desc-cell"'+(t.description?' title="'+esc(t.description)+'"':'')+'>'+esc(t.description||'—')+'</td>'
+    +'<td><select class="tx-cat-sel" data-id="'+esc(t.id)+'" data-field="account" '+lazyAttrs+' onchange="inlineAssignAccount(this)"><option value="'+esc(curAcct)+'" selected>'+esc(curAcctLabel)+'</option></select></td>'
     +'<td class="tx-amt tx-amt--'+(t.type==='income'?'income':'expense')+'">'+amtSign+fmt(t.amount)+'</td>'
-    +'<td>'+(typeof taxTxRowBtn==='function'?taxTxRowBtn(t):'')+'<button class="del-btn" onclick="delTx('+t.id+')">'+ICON('trash')+'</button></td>';
+    +'<td>'+(typeof taxTxRowBtn==='function'?taxTxRowBtn(t):'')+'<button class="del-btn" onclick="delTx('+Number(t.id)+')">'+ICON('trash')+'</button></td>';
   return tr;
 }
 
@@ -433,6 +483,7 @@ function txLoadMore(){
 
 function renderTx(){
   buildMonthFilter();
+  buildAcctFilter();
   buildTxCatFilter();
   populateTxCatSelect();
   const fm=document.getElementById('tx-filter-month')?.value||'';
@@ -446,7 +497,7 @@ function renderTx(){
   if(ft)data=data.filter(t=>t.type===ft);
   if(fc)data=data.filter(t=>t.catId===fc||(t.category||'')===(LCATS.find(c=>c.id===fc)||{}).name);
   if(fs)data=data.filter(t=>(t.subcat||'')===fs);
-  if(fa)data=data.filter(t=>(t.account||t.person||'')===fa);
+  if(fa)data=data.filter(t=>txAcctKey(t)===fa);
   if(fq)data=data.filter(t=>(t.name||'').toLowerCase().includes(fq)||(t.description||'').toLowerCase().includes(fq)||(t.category||'').toLowerCase().includes(fq));
   // Show/hide clear-filters button
   const hasFilter=fm||ft||fc||fs||fa||fq;
