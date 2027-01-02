@@ -27,11 +27,30 @@
 //  Writing guide: docs/specs/whats-new.md §6.
 // ═══════════════════════════════════════════════════════════════
 
-var APP_VERSION = '2.12.2';
+var APP_VERSION = '2.12.3';
 
 // Newest first. `date` is ISO YYYY-MM-DD. `notes` is a short list
 // of human-readable highlights shown in the Settings history.
 var APP_CHANGELOG = [
+  {
+    version: '2.12.3',
+    date: '2027-01-02',
+    title: 'Dashboard figures you can trust',
+    headline: 'See your real net worth change and upcoming bills on the Dashboard',
+    highlight: true,
+    benefits: [
+      'The net worth change now comes from your balances, not income minus spending',
+      'Bills move on to their next due date, and ones that stopped charging are set aside',
+      'Over-budget bars show how far over you are, with fuller category names',
+    ],
+    link: { page: 'dashboard', label: 'See the Dashboard' },
+    notes: [
+      'The arrow under net worth compares the end of the period with the end of the month before it. Before, it showed income minus spending, so it always matched Saved',
+      'Kelda doesn’t record payments, so a bill whose date had passed stayed overdue for months. Its due date now moves on to the next one on the same schedule',
+      'A detected bill with no charge for more than twice its usual gap counts as may have ended, and is left out of the Dashboard totals',
+      'Budget bars share one scale, with a line for the limit and the amount over, in the warning colour',
+    ],
+  },
   {
     version: '2.12.2',
     date: '2027-01-02',

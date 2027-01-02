@@ -418,11 +418,37 @@ function migrateBillsSchema() {
   } catch(e) { console.warn('Kelda: bill migration failed', e); }
 }
 
+// A detected bill that hasn't charged for more than twice its usual gap has probably
+// ended. Kelda keeps it, but it no longer counts as due. Bills you added yourself never
+// have a last-seen date, so they're never treated as ended.
+function blMayHaveEnded(b) {
+  if (!b || b.source === 'manual' || !b.lastSeenDate || !b.frequency) return false;
+  return blRecencyGateTriggered([{ date: b.lastSeenDate }], b.frequency);
+}
+
+// Kelda doesn't record payments, so a due date in the past only means the bill's date
+// was never moved on: a bill you added yourself, or a detected one that detection didn't
+// return this time. Move each to its next date on the same schedule, the way detection
+// already does, so it doesn't sit as overdue for months. Bills that may have ended keep
+// their date. Returns true when anything changed.
+function blRollDueDatesForward() {
+  var t = today(), changed = false;
+  (BILLS || []).forEach(function(b) {
+    if (b.status !== 'confirmed' || !b.nextDueDate || !b.frequency || b.nextDueDate >= t) return;
+    if (blMayHaveEnded(b)) return;
+    var next = b.nextDueDate, guard = 0;
+    while (next < t && guard < 600) { next = blAddInterval(next, b.frequency, 1); guard++; }
+    if (next !== b.nextDueDate) { b.nextDueDate = next; changed = true; }
+  });
+  return changed;
+}
+
 var _blReadyDone = false;
 function blEnsureBillsReady() {
   try {
     migrateBillsSchema();
     runBillDetection();
+    if (blRollDueDatesForward()) save(K.bills, BILLS);
     _blReadyDone = true;
   } catch(e) { console.warn('Kelda: blEnsureBillsReady failed', e); }
 }
