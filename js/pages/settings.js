@@ -160,9 +160,9 @@ function renderSettings() {
   // 3E — SETUP WIZARD
   // ════════════════════════════════════════════════════════════
   html += '<div class="card mb">';
-  html += '<div class="section-label section-label--mb10">Setup Wizard</div>';
-  html += '<p class="sett-desc">Re-run the first-time setup to change your app name, profile names, PINs, and account labels.</p>';
-  html += '<button class="btn btn-primary btn-sm" onclick="settingsRunWizard()">Re-run Setup Wizard</button>';
+  html += '<div class="section-label section-label--mb10">Setup</div>';
+  html += '<p class="sett-desc">Go through setup again to change your name, your partner and your PIN, and import a statement. Your figures and accounts stay as they are.</p>';
+  html += '<button class="btn btn-primary btn-sm" onclick="settingsRunWizard()">Re-run setup</button>';
   html += '</div>';
 
   // ════════════════════════════════════════════════════════════
@@ -784,8 +784,7 @@ function settingsEraseAll() {
 }
 
 function settingsRunWizard() {
-  if (!confirm("Re-run the setup wizard?\n\nThis will lock the app and walk you through setup again. Your financial data will NOT be deleted.")) return;
+  if (!confirm("Re-run setup?\n\nYou'll choose your name and PIN again. Your financial data and accounts stay as they are.")) return;
   if (typeof obRelaunch === "function") obRelaunch();
-  else if (typeof wzRestart === "function") wzRestart();
   else { toast('⚠️ Setup not available — reload the app'); }
 }

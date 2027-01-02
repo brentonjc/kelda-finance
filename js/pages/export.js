@@ -247,6 +247,15 @@ function csvCatGuess(desc, merchant){
   return{cat:'Other',subcat:''};
 }
 
+// ── PRESET (onboarding's first import) ───────────────────────
+// Onboarding asks which account a file is from, then hands the file here. The preset
+// holds that account, the page to open once the rows are saved, and the line to show.
+// It applies only to the file it was set for, so a later import is unaffected.
+let _csvPreset=null; // {account, file, page, done(count)->message}
+function csvPreset(p){_csvPreset=p&&p.account?p:null;}
+function csvPresetFor(){return _csvPreset&&_csvPreset.file===_csvFileName?_csvPreset:null;}
+function csvPresetAccount(){const p=csvPresetFor();return p?p.account:'';}
+
 // ── UI HELPERS ───────────────────────────────────────────────
 function csvGoStep(n){
   [1,2,3].forEach(i=>{
@@ -374,7 +383,9 @@ function csvLoadTable(parsed,fileName,opts){
   const saved=_csvSynthetic?null:csvSavedMapping(headers);
   csvSetPosSpend(saved?!!saved.posSpend:amex);
   csvBuildMapTable(amex,saved);
-  csvSetNote(opts.note||(saved?'Using the columns you chose last time for a file like this. Change any that are wrong.':''));
+  const pre=csvPresetFor();
+  const toAcct=pre?'These transactions go to '+(typeof getAccountName==='function'?getAccountName(pre.account):pre.account)+'.':'';
+  csvSetNote([opts.note||(saved?'Using the columns you chose last time for a file like this. Change any that are wrong.':''),toAcct].filter(Boolean).join(' '));
   csvGoStep(2);
   if(amex&&!saved)toast('American Express file: “Positive amounts are spending” is ticked');
   return true;
@@ -575,6 +586,7 @@ function csvConfirmImport(){
 // file's account column and opts.batch tags each row; both are set by balance sync only.
 function csvCommitRows(opts){
   const skip=document.getElementById('csv-skip-dupes')?.checked;
+  const presetAcct=csvPresetAccount();   // the account onboarding was told this file is from
   let count=0;
   const before=TX.length;
   _csvParsed.forEach(r=>{
@@ -583,7 +595,7 @@ function csvCommitRows(opts){
     var catObj=LCATS.find(function(c){return c.name===r.category;});
     var t={id:Date.now()+Math.random(),date:r.date,type:r.type,
       category:r.category,catId:r.catId||(catObj?catObj.id:'other'),
-      subcat:r.subcat||'',name:r.name||'',account:(opts&&opts.account)||r.account||'',
+      subcat:r.subcat||'',name:r.name||'',account:(opts&&opts.account)||presetAcct||r.account||'',
       description:r.description||'',amount:r.amount,person:activeProfile,_imported:true};
     if(opts&&opts.batch)t._batch=opts.batch;
     TX.unshift(t);
@@ -609,11 +621,15 @@ function csvCommitRows(opts){
 }
 
 function csvFinishImport(count){
+  const pre=csvPresetFor();   // before csvReset forgets the file name
+  _csvPreset=null;
   csvReset();
   renderTx();renderDashboard();
   closeCsvModal();
-  if (typeof go === 'function') go('transactions'); // show the imported rows
-  toast(`✅ Imported ${count} transaction${count!==1?'s':''}!`);
+  if (typeof go === 'function') go(pre&&pre.page||'transactions'); // show the imported rows (Home after onboarding)
+  let msg=null;
+  if(pre&&typeof pre.done==='function'){try{msg=pre.done(count);}catch(e){msg=null;}}
+  toast(msg||`✅ Imported ${count} transaction${count!==1?'s':''}!`);
   if (count > 0 && typeof kfBackupNudge === 'function') setTimeout(kfBackupNudge, 2600);
   // Auto re-categorise every transaction against the current rules/engine so the
   // newly imported rows pick up any learned rules that parse-time didn't apply.

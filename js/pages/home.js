@@ -8,6 +8,7 @@
 
 K.homePref      = 'cff_home_pref';      // { sel:{mode,year}|null, hide:bool, layout:[{id,show,size}], classic:bool }
 K.homeDismissed = 'cff_home_dismissed'; // { insightKey: 'YYYY-MM-DD' }
+K.homeSetup     = 'cff_home_setup';     // { on:'YYYY-MM-DD', done?:'YYYY-MM-DD', dismissed?:'YYYY-MM-DD' }, set by onboarding
 
 var HM_TILES = [
   { id: 'year',     name: 'Spending against budget', size: 'l', show: true },
@@ -147,10 +148,22 @@ function hmInsights(p, B) {
     return b.status === 'confirmed' && typeof blMayHaveEnded === 'function' && blMayHaveEnded(b) && !b.endedAt;
   });
   if (ended.length) out.push({ key: 'ended:' + ended.map(function(b) { return b.id; }).join(','), t: ended.length + ' bill' + (ended.length === 1 ? '' : 's') + ' may have ended', d: ended.slice(0, 2).map(function(b) { return b.displayName || 'Bill'; }).join(', '), act: 'bills' });
+  var bk = hmBackupDue();
+  if (bk) out.push(bk);
   var stale = hmAccounts().filter(function(a) { return a.asOf && a.asOf.stale; });
   if (stale.length) out.push({ key: 'stale:' + stale.map(function(a) { return a.id + a.asOf.date; }).join(','), t: stale[0].name + (stale.length > 1 ? ' and ' + (stale.length - 1) + ' more' : '') + ' not updated for ' + stale[0].asOf.daysOld + ' days', d: 'Import a statement to bring balances up to date', act: 'upload' });
   var dis = load(K.homeDismissed) || {};
   return out.filter(function(i) { return !dis[i.key]; });
+}
+// "Back up Kelda" once there's something to lose: never backed up, or not for over a week.
+// It opens the same backup sheet as every other Back up button.
+function hmBackupDue() {
+  if (!((typeof TX !== 'undefined' && TX) || []).length) return null;
+  var h = typeof getDataHealth === 'function' ? getDataHealth() : { backup: { days: null, iso: null } };
+  var b = h.backup || {};
+  if (b.days != null && b.days <= 7) return null;
+  return { key: 'backup:' + (b.iso || 'never'), t: 'Back up Kelda',
+    d: b.days == null ? 'Your data lives only on this device' : 'Last backup ' + b.days + ' days ago. Your data lives only on this device', fn: 'exportFullBackup' };
 }
 function hmDismiss(key) {
   var dis = load(K.homeDismissed) || {}; dis[key] = today(); save(K.homeDismissed, dis); kdHomeRender();
@@ -161,7 +174,7 @@ function hmTileLooks(p, B) {
   var list = hmInsights(p, B);
   if (!list.length) return '<h2>Worth a look</h2><div class="c-panel c-empty">Nothing needs a look for ' + hmEsc(p.label) + '.</div>';
   return '<h2>Worth a look <small>' + list.length + '</small></h2><div class="c-list">' + list.slice(0, 5).map(function(i) {
-    return '<div class="hm-look"><button class="c-row" onclick="go(\'' + i.act + '\')"><span><span class="t">' + hmEsc(i.t) + '</span><span class="d">' + hmEsc(i.d) + '</span></span><span></span>' + HM_CHEV + '</button>'
+    return '<div class="hm-look"><button class="c-row" onclick="' + (i.fn ? i.fn + '()' : 'go(\'' + i.act + '\')') + '"><span><span class="t">' + hmEsc(i.t) + '</span><span class="d">' + hmEsc(i.d) + '</span></span><span></span>' + HM_CHEV + '</button>'
       + '<button class="hm-x" aria-label="Dismiss: ' + hmEsc(i.t) + '" onclick="hmDismiss(\'' + jsq(i.key) + '\')">Dismiss</button></div>';
   }).join('') + '</div>';
 }
@@ -264,6 +277,44 @@ function hmTileCats(p, B) {
   }).join('') + '</div></div>';
 }
 
+// ── Setup card (first Home after onboarding) ──────────────────
+// Three things that make Home useful. Shown only to people who came through the new
+// onboarding (it sets K.homeSetup); it goes for good once all three are done, or when
+// dismissed.
+function hmSetupItems(p, B) {
+  var txN = ((typeof TX !== 'undefined' && TX) || []).length;
+  var unsorted = B.tot.uncategorisedCount || 0;
+  var budgeted = kcBudgetedCats(p).length > 0;
+  return [
+    { id: 'import', done: txN > 0, t: 'Bring in a year of spending',
+      d: txN > 0 ? 'Done · ' + txN.toLocaleString('en-AU') + ' transaction' + (txN === 1 ? '' : 's') : 'A CSV or PDF statement from your bank', r: 'Import', act: "go('upload')" },
+    { id: 'sort', done: txN > 0 && unsorted === 0,
+      t: txN > 0 && unsorted > 0 ? 'Sort ' + unsorted.toLocaleString('en-AU') + ' transaction' + (unsorted === 1 ? '' : 's') : 'Sort your transactions',
+      d: !txN ? 'After the import' : unsorted ? 'So Budget and Home are complete' : 'Done · nothing to sort in ' + p.label, r: 'Sort',
+      act: "go('transactions');if(typeof spFilter==='function')spFilter('cat','unsorted')" },
+    { id: 'budget', done: budgeted, t: 'Set a yearly budget', d: budgeted ? 'Done' : 'About 2 minutes', r: 'Set', act: "go('bva')" }
+  ];
+}
+function hmSetupCard(p, B) {
+  var st = load(K.homeSetup);
+  if (!st || !st.on || st.done || st.dismissed) return '';
+  var items = hmSetupItems(p, B);
+  var n = items.filter(function(i) { return i.done; }).length;
+  if (n === items.length) { st.done = today(); save(K.homeSetup, st); return ''; }
+  return '<section class="c-sec hm-setup" aria-labelledby="hm-setup-h" style="margin-top:0"><h2 id="hm-setup-h">Get set up <small>' + n + ' of ' + items.length + ' done</small></h2>'
+    + '<div class="c-list">' + items.map(function(i) {
+      return '<button class="c-row' + (i.done ? ' hm-done' : '') + '" onclick="' + i.act + '"><span><span class="t">' + hmEsc(i.t) + '</span>'
+        + '<span class="d' + (i.done ? ' c-ok' : '') + '">' + hmEsc(i.d) + '</span></span>'
+        + '<span class="r' + (i.done ? '' : ' hm-act') + '">' + (i.done ? '<span class="hm-tick" aria-label="Done">✓</span>' : hmEsc(i.r)) + '</span>' + HM_CHEV + '</button>';
+    }).join('') + '</div>'
+    + '<button class="c-link hm-setup-x" onclick="hmSetupDismiss()">Hide this</button></section>';
+}
+function hmSetupDismiss() {
+  var st = load(K.homeSetup) || {};
+  st.dismissed = today(); save(K.homeSetup, st); kdHomeRender();
+  if (typeof showUndoToast === 'function') showUndoToast('Setup hidden', 5000, function() { var s2 = load(K.homeSetup) || {}; delete s2.dismissed; save(K.homeSetup, s2); kdHomeRender(); });
+}
+
 var HM_RENDER = { year: hmTileYear, looks: hmTileLooks, budget: hmTileBudget, goals: hmTileGoals, banks: hmTileBanks, bills: hmTileBills, forecast: hmTileForecast, networth: hmTileNetworth, cats: hmTileCats };
 
 // ── Edit mode ──────────────────────────────────────────────────
@@ -307,6 +358,7 @@ function kdHomeRender() {
     h += '<div class="c-panel hm-banner"><span>Move tiles with the arrows, pick a size, and hide what you don’t need. Hidden tiles wait below.</span>'
       + '<button class="c-btn" onclick="hmReset()">Reset</button><button class="c-btn" onclick="hmClassic(true)">Use the classic dashboard</button></div>';
   }
+  if (!hmEditing) h += hmSetupCard(p, B);
   var shown = pref.layout.filter(function(t) { return t.show; });
   h += '<div class="hm-board">' + shown.map(function(t, i) {
     var inner = '';

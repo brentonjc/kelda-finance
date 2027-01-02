@@ -475,7 +475,7 @@ function csvBalToggle() {
   wrap.hidden = !on;
   if (on) {
     var sel = document.getElementById('csv-bal-acct');
-    var cur = sel.value;
+    var cur = sel.value || (typeof csvPresetAccount === 'function' ? csvPresetAccount() : '');
     var opt = function(v, name) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(name) + '</option>'; };
     var liabs = bsLiabItems();
     sel.innerHTML = '<option value="">Choose account…</option>'

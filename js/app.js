@@ -1027,13 +1027,16 @@ function migrateLegacyTheme(){
   } catch(e) {}
 }
 
-// The landing/login screen (and the pre-auth onboarding wizard) is dark-only by
-// design — it's branded artwork that doesn't hold up in light mode. The user's
-// light/dark preference only takes effect once they're inside the app. This
+// The landing/login screen is dark-only by design — it's branded artwork that
+// doesn't hold up in light mode. The user's light/dark preference only takes
+// effect inside the app, and in onboarding (calm style, built for both modes, so
+// the import screen doesn't change mode once the PIN signs the person in). This
 // applies the right mode for the current context WITHOUT touching their saved
 // cff_mode, so their preference is preserved for when they unlock.
 function applyThemeForContext(){
-  var inApp = (typeof loggedIn !== 'undefined' && loggedIn);
+  var onb = false;
+  try { onb = document.documentElement.getAttribute('data-ob-active') === '1'; } catch(e) {}
+  var inApp = onb || (typeof loggedIn !== 'undefined' && loggedIn);
   applyThemeAttrs(getPalette(), inApp ? getMode() : 'dark');
 }
 

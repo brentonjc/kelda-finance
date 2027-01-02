@@ -1,6 +1,6 @@
 // ══════════════════════════════════════════════════════════════
 // AUTH CORE — crypto, verification, session, unlock/lock
-//   UI (profile picker, PIN keypad, welcome/data-health) lives in login.js.
+//   UI (profile picker, PIN keypad) lives in login.js.
 //   This file is DOM-agnostic except for unlock()/lockApp() app-shell wiring.
 // ══════════════════════════════════════════════════════════════
 let activeProfile='brenton',loggedIn=false;
@@ -153,13 +153,9 @@ function unlock(){
   try{populateTxCatSelect();}catch(e){console.warn('populateTxCatSelect:',e);}
   try{renderIconPicker();}catch(e){console.warn('renderIconPicker:',e);}
   try{autoDetectTransfers();}catch(e){console.warn('autoDetectTransfers:',e);}
-  // First login after onboarding → open the Quick Start guide (one-shot).
-  try {
-    if (localStorage.getItem('kf_show_quickstart') === 'true') {
-      localStorage.removeItem('kf_show_quickstart');
-      setTimeout(function(){ try { if (typeof go === 'function') go('quickstart'); } catch(e){} }, 350);
-    }
-  } catch(e) {}
+  // Quick Start no longer opens by itself after onboarding (Home's setup card does
+  // that job; Quick Start stays in the menu). Clear the old one-shot flag.
+  try { localStorage.removeItem('kf_show_quickstart'); } catch(e) {}
   // Deferred init: DOM-dependent work after render cycle completes
   setTimeout(() => {
     renderD293Section();
