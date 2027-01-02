@@ -43,13 +43,17 @@ function blPickIcon(key, catId, subcat, billType) {
 }
 
 // ── Date / math utilities ────────────────────────────────────
+// Dates are local: toISOString() is UTC, so east of Greenwich a local midnight came
+// back as the day before (in Sydney blAddDays(d, 1) gave d, and each monthly step
+// landed a day earlier than the last).
+function blYMD(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function blAddDays(dateStr, n) {
   var d = new Date(dateStr + 'T00:00:00'); d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
+  return blYMD(d);
 }
 function blAddMonths(dateStr, n) {
   var d = new Date(dateStr + 'T00:00:00'); d.setMonth(d.getMonth() + n);
-  return d.toISOString().slice(0, 10);
+  return blYMD(d);
 }
 function blAddInterval(dateStr, freq, mult) {
   mult = mult || 1;
@@ -111,7 +115,7 @@ function blAuHolidays(year) {
   var easter = blEasterSunday(year);
   var goodFriday = new Date(easter); goodFriday.setDate(easter.getDate()-2);
   var easterMonday = new Date(easter); easterMonday.setDate(easter.getDate()+1);
-  function iso(d){ return d.toISOString().slice(0,10); }
+  function iso(d){ return blYMD(d); }
   return [year+'-01-01', year+'-01-26', iso(goodFriday), iso(easterMonday), year+'-04-25', year+'-12-25', year+'-12-26'];
 }
 function blIsAuHoliday(dateStr) {
@@ -397,7 +401,7 @@ function migrateBillsSchema() {
       var d = new Date();
       var lastDayOfMonth = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
       d.setDate(Math.min(dueDay, lastDayOfMonth));
-      var nextDue = d.toISOString().slice(0,10);
+      var nextDue = blYMD(d);
       if (nextDue < today()) nextDue = blComputeNextDueDate(nextDue, freq);
       // Migrated records were already user-curated bills, so the conservative
       // default is 'bill' rather than the fresh-detection 'direct_debit' catch-all.
@@ -533,7 +537,7 @@ function blMondayOf(dateStr) {
   var d = new Date(dateStr + 'T00:00:00');
   var day = d.getDay();
   d.setDate(d.getDate() + ((day === 0 ? -6 : 1) - day));
-  return d.toISOString().slice(0, 10);
+  return blYMD(d);
 }
 // Amount of a bill occurring within the selected period (for the sankey).
 function blPeriodAmount(b) {
