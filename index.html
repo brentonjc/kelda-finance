@@ -52,6 +52,7 @@
 <link rel="stylesheet" href="css/components.css"/>
 <link rel="stylesheet" href="css/layout.css"/>
 <link rel="stylesheet" href="css/dashboard.css"/>
+<link rel="stylesheet" href="css/calm.css"/>
 <link rel="stylesheet" href="css/borrowing.css"/>
 <link rel="stylesheet" href="css/tax.css"/>
 <link rel="stylesheet" href="css/whatsnew.css"/>
@@ -2769,61 +2770,9 @@ window.addEventListener('unhandledrejection',function(e){
 
 
   <!-- ═══ BUDGET VS ACTUALS ═══ -->
-  <div class="page" id="page-bva">
-    <div id="how-to-bva"></div>
-    <div class="bva-header">
-      <div>
-        <div class="page-title" id="bva-title">Budget vs Actuals</div>
-        <div class="page-sub">Compare what you planned to spend vs what you actually spent.</div>
-      </div>
-      <div class="bva-controls">
-        <div class="bva-view-toggle">
-          <button class="bva-view-btn active" data-view="month" onclick="bvaSetView('month')">Monthly</button>
-          <button class="bva-view-btn" data-view="annual" onclick="bvaSetView('annual')">Annual</button>
-        </div>
-        <select id="bva-period-select" onchange="bvaPeriodChanged()"></select>
-      </div>
-    </div>
-
-    <!-- Summary strip -->
-    <div class="g3 mb" id="bva-summary-strip"></div>
-
-    <!-- Budget vs Actuals table -->
-    <div class="card mb">
-      <div class="bva-card-hd">
-        <div class="section-label">Category Breakdown</div>
-        <div class="bva-card-tools">
-          <label class="bva-showall">
-            <input type="checkbox" id="bva-show-all" onchange="renderBVA()"/>
-            Show all categories
-          </label>
-          <button class="btn btn-ghost btn-sm" onclick="go('categories')"><i class="ti ti-settings"></i> Manage Categories</button>
-        </div>
-      </div>
-      <div class="tbl-wrap">
-        <table class="bva-table">
-          <thead>
-            <tr>
-              <th>Category</th>
-              <th id="bva-th-budget">Monthly Budget</th>
-              <th id="bva-th-actual">Actual</th>
-              <th id="bva-th-remain">Remaining</th>
-              <th>% Used</th>
-              <th class="bva-th-progress">Progress</th>
-            </tr>
-          </thead>
-          <tbody id="bva-tbody"></tbody>
-        </table>
-        <div class="empty" id="bva-empty" style="display:none"><div class="ei"><i class="ti ti-chart-bar"></i></div><p>No expense transactions this month yet.</p></div>
-      </div>
-    </div>
-
-    <!-- Set budgets inline -->
-    <div class="card">
-      <div class="section-label bva-inputs-label">Set Monthly Budgets</div>
-      <p class="bva-inputs-note">Enter a monthly limit for each category. Leave blank for no budget. Changes save automatically.</p>
-      <div id="bva-budget-inputs"></div>
-    </div>
+  <div class="page calm" id="page-bva">
+    <!-- Rendered by renderBVA() (js/pages/bva.js) in the calm style of the new Home -->
+    <div id="bva-calm"></div>
   </div>
 
   <!-- ═══ CATEGORIES ═══ -->

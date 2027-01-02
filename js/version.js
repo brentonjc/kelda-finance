@@ -27,11 +27,30 @@
 //  Writing guide: docs/specs/whats-new.md §6.
 // ═══════════════════════════════════════════════════════════════
 
-var APP_VERSION = '2.13.1';
+var APP_VERSION = '2.14.0';
 
 // Newest first. `date` is ISO YYYY-MM-DD. `notes` is a short list
 // of human-readable highlights shown in the Settings history.
 var APP_CHANGELOG = [
+  {
+    version: '2.14.0',
+    date: '2027-01-02',
+    title: 'A calmer Budget, by the year',
+    headline: 'See each year’s spending against a yearly budget',
+    highlight: true,
+    benefits: [
+      'Budget opens on last year, with one bar per category and how far under or over it finished',
+      'Set yearly budgets, mark costs that come in lumps, and switch to financial years',
+      'Tap a category to see its months, largest payments and budget',
+    ],
+    link: { page: 'bva', label: 'See your Budget' },
+    notes: [
+      'The Budget page now looks back over a calendar or financial year, instead of opening on the current month',
+      'Budgets are yearly amounts. Changing one applies from the start of the year on screen or from this month, and earlier years keep theirs',
+      'In the current year, a marker on each bar shows where even spending would be today. Categories marked as coming in lumps are measured against the whole year',
+      'Spending with no category, and categories with no budget, are listed separately so nothing drops out of the total',
+    ],
+  },
   {
     version: '2.13.1',
     date: '2027-01-02',
