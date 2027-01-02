@@ -102,3 +102,19 @@ dialog.c-sheet::backdrop{background:rgba(0,0,0,.35)}
 /* Hide amounts: figures blur until you turn it off */
 .kf-hide .kf-amt{filter:blur(7px);user-select:none}
 @media(prefers-reduced-motion:no-preference){.kf-amt{transition:filter .2s}}
+
+/* ── Spending (js/pages/spending.js) ───────────────────────────── */
+.sp .c-sec{margin-top:26px}
+.sp-sort{margin:18px 0 0}
+.sp-sort .r{color:var(--c-accent);font-weight:600}
+.sp-bars button{all:unset;flex:1;height:100%;display:flex;align-items:flex-end;cursor:pointer;border-radius:4px}
+.sp-bars button i{flex:1;display:block;background:color-mix(in srgb,var(--text) 22%,transparent);border-radius:4px 4px 0 0;min-height:2px}
+.sp-bars button[aria-pressed=true] i{background:var(--c-accent)}
+.sp-bars button:focus-visible{outline:3px solid color-mix(in srgb,var(--c-accent) 55%,transparent);outline-offset:2px}
+.sp-month{font-family:var(--c-font);font-size:15px;font-weight:600;color:var(--muted);margin:22px 0 8px;display:flex;justify-content:space-between;gap:12px}
+.sp-month small{font-weight:500;font-size:15px}
+.sp-filter{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 6px;font-size:15px}
+.sp-filter p{margin:0}
+.sp-tx.sp-unsorted .d{color:var(--c-warn)}
+.sp-tx.sp-transfer .r{color:var(--muted)}
+.sp-foot{margin-top:28px}

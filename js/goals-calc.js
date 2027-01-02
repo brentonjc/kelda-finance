@@ -229,21 +229,26 @@ function goalsTotalCurrent(goals, ctx) {
 }
 
 // ── Pace and projections ───────────────────────────────────────
-// Average monthly net contribution over the last 3 full months, or every full
-// month since the goal began when it's younger. When those months net to
-// nothing, this month's money so far stands in, so a contribution shows up in
-// the finish date straight away. A goal with nothing logged yet falls back to
-// ctx.fallbackRate (its share of household savings).
+// Average monthly net contribution over the last 6 full months, or every full
+// month since the goal began when it's younger, so one big or empty month
+// doesn't swing the finish date. When those months net to nothing, this
+// month's money so far joins them as one more month, so a contribution shows
+// up in the finish date straight away without being taken as a monthly rate.
+// A goal with no full month yet uses this month's money. A goal with nothing
+// logged yet falls back to ctx.fallbackRate (its share of household savings).
+var GOAL_PACE_MONTHS = 6;
 function goalPace(g, ctx) {
   var nowMo = String(ctx.today).slice(0, 7);
   var byMonth = _goalMonthlyNet(g, ctx);
   var months = Object.keys(byMonth);
   if (!months.length) return Math.max(0, Number(ctx.fallbackRate) || 0);
   var age = goalMonthDiff(String(g.createdAt || ctx.today).slice(0, 7), nowMo);
-  var span = Math.max(1, Math.min(3, age));
+  var span = Math.min(GOAL_PACE_MONTHS, age);
+  var cur = byMonth[nowMo] || 0;
+  if (span < 1) return Math.max(0, cur);
   var sum = 0;
-  for (var i = 1; i <= span && age >= 1; i++) sum += byMonth[goalAddMonths(nowMo, -i)] || 0;
-  if (sum <= 0 && (byMonth[nowMo] || 0) > 0) return byMonth[nowMo];
+  for (var i = 1; i <= span; i++) sum += byMonth[goalAddMonths(nowMo, -i)] || 0;
+  if (sum <= 0 && cur > 0) return (sum + cur) / (span + 1);
   return sum / span;
 }
 // { perMonth, perFortnight } still needed to hit the target date, or null without one
@@ -281,11 +286,11 @@ function goalStreak(g, ctx) {
 }
 
 // ── Household fallback rate (PR 1) ─────────────────────────────
-// Average monthly net savings (income − expenses) over the last 3 full months
-// that have any activity.
+// Average monthly net savings (income − expenses) over the last 6 full months
+// that have any activity (the same window as goalPace).
 function goalAvgMonthlySavings(txns, now) {
   var arr = [];
-  for (var i = 1; i <= 3; i++) {
+  for (var i = 1; i <= GOAL_PACE_MONTHS; i++) {
     var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     var p = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
     var inc = 0, exp = 0;

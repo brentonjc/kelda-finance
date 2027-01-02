@@ -6,6 +6,7 @@ const K={
   goalsV1Backup:'cff_goals_v1_backup', // goals as they were before the v2 migration (written once)
   mortgage:'cff_mortgage',ct:'cff_ct',ctcfg:'cff_ctcfg',
   ins:'cff_ins',superdata:'cff_super',pins:'cff_pins',
+  insNeeds:'cff_ins_needs', // Insurance needs analysis inputs: { b:{ field: value }, s:{…} } (strings as typed)
   categories:'ledger_categories',lbudgets:'ledger_budgets',rules:'ledger_rules',
   recurring:'ledger_recurring',transfers:'cff_transfers',equities:'cff_equities',userconfig:'cff_userconfig',liabilities:'cff_liabilities',
   accounts:'cff_accounts',
@@ -115,6 +116,9 @@ function kfCheckStorage(){
   }
 }
 function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+// For text inside a single-quoted JS string in an HTML attribute, e.g. onclick="f('…')".
+// esc() alone isn't enough there: the browser decodes &#39; back to ' before the JS runs.
+function jsq(s){return esc(String(s??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r/g,'\\r').replace(/\n/g,'\\n'));}
 // Every key this app owns: the cff_/kf_/ledger_/kelda_ prefixes (incl. the Investment
 // Property module's kf_ip_*) plus AutoCat's unprefixed learnedMappings. Full Backup and
 // Erase All both work from this, so a new feature's data is covered automatically.

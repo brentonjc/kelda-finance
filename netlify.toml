@@ -18,6 +18,12 @@
     X-Frame-Options = "SAMEORIGIN"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "no-referrer"
+    # Content security policy. Kelda has no server and fetches nothing from other sites, so
+    # the page may only load and send data to its own address. 'unsafe-inline' stays for now
+    # because the pages use inline scripts and onclick handlers; connect-src, img-src and
+    # form-action 'self' still stop injected code from sending data anywhere else.
+    # 'wasm-unsafe-eval' lets pdf.js use WebAssembly for some PDF images; it allows no JS eval.
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'"
 
 # pdf.js ships as ES modules (.mjs). Module scripts need a JavaScript type, and the
 # site sends nosniff, so don't rely on Netlify's default for the extension.

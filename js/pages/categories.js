@@ -341,8 +341,8 @@ function buildCatOptions(currentCatIdOrName) {
   const currentId = catIdFor(currentCatIdOrName);
   return '<option value="">Uncategorised</option>'
     + LCATS.map(c => {
-        return '<option value="' + c.id + '"' + (c.id === currentId ? ' selected' : '') + '>'
-          + c.name + '</option>';
+        return '<option value="' + esc(c.id) + '"' + (c.id === currentId ? ' selected' : '') + '>'
+          + esc(c.name) + '</option>';
       }).join('');
 }
 
@@ -350,7 +350,7 @@ function updateTxBulkSelects() {
   const sel = document.getElementById('tx-bulk-cat');
   if (!sel) return;
   sel.innerHTML = '<option value="">— Pick category —</option>'
-    + LCATS.map(c => '<option value="' + c.id + '">' + c.name + '</option>').join('');
+    + LCATS.map(c => '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>').join('');
 }
 
 // Sync existing transactions: map old string category names to new cat IDs if needed
@@ -385,14 +385,43 @@ function deleteCategory(id) {
   const cat = LCATS.find(c => c.id === id);
   if (!cat) return;
   const count = TX.filter(t => t.catId === id || t.category === cat.name).length;
-  if (!confirm('Delete "' + cat.name + '"? ' + (count ? count + ' transactions will become Uncategorised.' : 'No transactions assigned.'))) return;
+  const ruleKeys = catRuleKeys(id);
+  if (!confirm('Delete "' + cat.name + '"? ' + (count ? count + ' transactions will become Uncategorised.' : 'No transactions assigned.')
+    + (ruleKeys.length ? ' ' + ruleKeys.length + (ruleKeys.length === 1 ? ' rule files' : ' rules file') + ' merchants under it and will be removed.' : ''))) return;
   LCATS = LCATS.filter(c => c.id !== id);
   save(K.categories, LCATS);
   TX.forEach(t => { if (t.catId === id) { t.catId = 'other'; t.category = 'Other'; } });
   save(K.tx, TX);
+  removeCatRules(id, ruleKeys);
   if (LBUDGETS[id]) { delete LBUDGETS[id]; save(K.lbudgets, LBUDGETS); }
   if (typeof kcBudgets === 'function') { var _b = kcBudgets(); if (_b[id]) { delete _b[id]; save(K.budgetsV2, _b); } }
   renderCategories(); renderTx(); renderBVA(); toast('🗑️ Category deleted');
+}
+
+// Rules that file merchants under a category. Before, deleting the category left them,
+// so new imports were filed under a category that no longer existed.
+function catRuleKeys(id) {
+  return Object.keys(LRULES).filter(function(k) { var r = ruleRead(k); return r && r.catId === id; });
+}
+// Removes those rules (a built-in one is turned off, so it doesn't come back), and any
+// amount threshold on another rule that points at the category. Learned patterns too.
+function removeCatRules(id, keys) {
+  (keys || catRuleKeys(id)).forEach(function(k) {
+    if (typeof removeRuleKey === 'function') removeRuleKey(k); else delete LRULES[k];
+  });
+  Object.keys(LRULES).forEach(function(k) {
+    var r = LRULES[k];
+    if (r && typeof r === 'object' && Array.isArray(r.amountThresholds)) {
+      r.amountThresholds = r.amountThresholds.filter(function(th) { return !th || th.catId !== id; });
+    }
+  });
+  try { save(K.rules, LRULES); } catch(e) {}
+  try {
+    var learned = JSON.parse(localStorage.getItem('learnedMappings') || '{}') || {};
+    var changed = false;
+    Object.keys(learned).forEach(function(k) { if (learned[k] && learned[k].catId === id) { delete learned[k]; changed = true; } });
+    if (changed) localStorage.setItem('learnedMappings', JSON.stringify(learned));
+  } catch(e) {}
 }
 
 function renderCategories() {
@@ -412,26 +441,26 @@ function renderCategories() {
       const typeLbl  = c.type || 'expense';
       const subcatPills = (c.subcats || []).map(s =>
         '<span class="subcat-chip"'
-        + ' onclick="deleteSubcat(\'' + c.id + '\',\'' + s.replace(/'/g, "\\'") + '\')" title="Click to remove">'
-        + s + ' ' + ICON('x') + '</span>'
+        + ' onclick="deleteSubcat(\'' + jsq(c.id) + '\',\'' + jsq(s) + '\')" title="Click to remove">'
+        + esc(s) + ' ' + ICON('x') + '</span>'
       ).join('');
       return '<div class="cg-card">'
         + '<div class="cg-card-row">'
-        + '<div class="cg-card-ico" style="background:' + c.color + '33;color:' + c.color + '">'
+        + '<div class="cg-card-ico" style="background:' + esc(c.color) + '33;color:' + esc(c.color) + '">'
         + iconTag(c.icon) + '</div>'
         + '<div class="cg-card-body">'
         + '<div class="cg-card-name">'
-        + c.name
-        + ' <span class="cg-type-badge cg-type-badge--' + typeMod + '">' + typeLbl + '</span>'
+        + esc(c.name)
+        + ' <span class="cg-type-badge cg-type-badge--' + typeMod + '">' + esc(typeLbl) + '</span>'
         + ' <span class="cg-count">' + count + ' tx</span>'
         + '</div>'
         + '<div class="cg-subcats">' + subcatPills
-        + '<span class="subcat-chip subcat-chip--add" onclick="promptAddSubcat(\'' + c.id + '\')" title="Add subcategory">+ add</span>'
+        + '<span class="subcat-chip subcat-chip--add" onclick="promptAddSubcat(\'' + jsq(c.id) + '\')" title="Add subcategory">+ add</span>'
         + '</div>'
         + '</div>'
         + '<div class="cg-card-actions">'
-        + '<button class="del-btn cg-rename" onclick="renameCategory(\'' + c.id + '\')" title="Rename">' + ICON('pencil') + '</button>'
-        + '<button class="del-btn" onclick="deleteCategory(\'' + c.id + '\')" title="Delete">' + ICON('trash') + '</button>'
+        + '<button class="del-btn cg-rename" onclick="renameCategory(\'' + jsq(c.id) + '\')" title="Rename">' + ICON('pencil') + '</button>'
+        + '<button class="del-btn" onclick="deleteCategory(\'' + jsq(c.id) + '\')" title="Delete">' + ICON('trash') + '</button>'
         + '</div>'
         + '</div></div>';
     }).join('');
@@ -443,15 +472,15 @@ function renderCategories() {
 
 function _buildRuleCardHtml(merchant, catId, subcat, source, meta) {
   var cat      = LCATS.find(function(c) { return c.id === catId; });
-  var txCount  = TX.filter(function(t) { return ruleKey(t) === merchant; }).length;
-  var catName  = cat ? (iconTag(cat.icon) + ' ' + cat.name) : (catId || 'Unknown');
-  var catColor = cat ? (cat.color || 'var(--primary)') : 'var(--muted)';
+  var txCount  = ruleMatchCount(merchant);
+  var catName  = cat ? (iconTag(cat.icon) + ' ' + esc(cat.name)) : esc(catId || 'Unknown');
+  var catColor = cat ? esc(cat.color || 'var(--primary)') : 'var(--muted)';
   var catOpts  = LCATS.map(function(c) {
-    return '<option value="' + c.id + '"' + (c.id === catId ? ' selected' : '') + '>'
-      + c.name + '</option>';
+    return '<option value="' + esc(c.id) + '"' + (c.id === catId ? ' selected' : '') + '>'
+      + esc(c.name) + '</option>';
   }).join('');
   var subcatOpts = (cat ? (cat.subcats || []) : []).map(function(s) {
-    return '<option value="' + s + '"' + (s === subcat ? ' selected' : '') + '>' + s + '</option>';
+    return '<option value="' + esc(s) + '"' + (s === subcat ? ' selected' : '') + '>' + esc(s) + '</option>';
   }).join('');
 
   // Source badge + meta line
@@ -467,7 +496,7 @@ function _buildRuleCardHtml(merchant, catId, subcat, source, meta) {
     var lastSeen = daysAgo !== null ? (daysAgo === 0 ? 'today' : daysAgo + 'd ago') : '';
     metaLine = '<span class="rc-meta ' + confTone + '">' + conf + '</span>'
       + (lastSeen ? '<span class="rc-meta tone-muted"> · last seen ' + lastSeen + '</span>' : '')
-      + '<span class="rc-meta tone-muted"> · ' + meta.matchCount + ' match' + (meta.matchCount !== 1 ? 'es' : '') + '</span>';
+      + '<span class="rc-meta tone-muted"> · ' + esc(meta.matchCount) + ' match' + (meta.matchCount !== 1 ? 'es' : '') + '</span>';
   } else {
     metaLine = '<span class="rc-meta tone-muted">' + txCount + ' transaction' + (txCount !== 1 ? 's' : '') + ' matched</span>';
   }
@@ -498,11 +527,11 @@ function _buildRuleCardHtml(merchant, catId, subcat, source, meta) {
     }
   }
 
-  return '<div class="rule-card" data-merchant="' + merchant.replace(/"/g, '&quot;') + '" data-source="' + source + '">'
+  return '<div class="rule-card" data-merchant="' + merchant.replace(/"/g, '&quot;') + '" data-source="' + esc(source) + '">'
     + '<div class="rc-row">'
     + '<div class="rc-main">'
     + '<div class="rc-head">'
-    + '<span class="rc-merchant">' + ICON('building-store') + ' ' + merchant + '</span>'
+    + '<span class="rc-merchant">' + ICON('building-store') + ' ' + esc(merchant) + '</span>'
     + sourceBadge
     + patternBadge
     + overlapBadge
@@ -514,7 +543,7 @@ function _buildRuleCardHtml(merchant, catId, subcat, source, meta) {
     + '<span class="rc-cat" style="color:' + catColor + '">' + catName + '</span></div>'
     + '<span class="rc-arrow">›</span>'
     + '<div><div class="rc-map-lbl">Subcategory</div>'
-    + (subcat ? '<span class="rc-subcat">' + subcat + '</span>'
+    + (subcat ? '<span class="rc-subcat">' + esc(subcat) + '</span>'
               : '<span class="rc-none">None</span>')
     + '</div></div>'
     + '<div class="rc-actions">'
@@ -540,6 +569,36 @@ function _buildRuleCardHtml(merchant, catId, subcat, source, meta) {
     + '</div>';
 }
 
+// How many transactions a rule matches, the way the categoriser looks it up
+// (autocategorise.js): the description preprocessed, an Exact rule equal to it, a Contains
+// rule (4+ characters) at its start, also on the merchant name without bank wording.
+// Before, the count only took transactions whose merchant name equalled the key, so a
+// Contains rule showed far fewer matches than it had.
+var _ruleTextCache = null;
+function ruleTxText(t) {
+  var raw = t.rawDescription || t.name || t.description || '';
+  if (typeof preprocessMerchantString !== 'function') return String(raw).toLowerCase().trim();
+  if (!_ruleTextCache) _ruleTextCache = Object.create(null);
+  if (!(raw in _ruleTextCache)) {
+    var pre = preprocessMerchantString(raw);
+    if (pre.indexOf('bpay') === 0 && typeof extractBpayBiller === 'function') pre = extractBpayBiller(pre);
+    _ruleTextCache[raw] = pre;
+  }
+  return _ruleTextCache[raw];
+}
+function ruleMatchesTx(t, key, pattern) {
+  if (!key) return false;
+  if (pattern === 'contains' && key.length < 4) return false;
+  var pre = ruleTxText(t);
+  if (typeof ruleCoversText === 'function') return ruleCoversText(pre, key, pattern);
+  return pattern === 'contains' ? pre.indexOf(key) === 0 : pre === key;
+}
+function ruleMatchCount(key) {
+  var r = ruleRead(key);
+  var pattern = r && r.pattern === 'contains' ? 'contains' : 'exact';
+  return TX.filter(function(t) { return ruleMatchesTx(t, key, pattern); }).length;
+}
+
 // Pagination state for rules
 var _rulesPage = 0;
 var _rulesSearch = '';
@@ -548,6 +607,7 @@ var _rulesPerPage = 10;
 function renderRulesList() {
   var rulesEl = document.getElementById('rules-list');
   if (!rulesEl) return;
+  _ruleTextCache = null;   // transactions may have changed since the last render
 
   var lruleEntries   = Object.entries(LRULES);
   var learnedRaw     = {};
@@ -602,7 +662,7 @@ function renderRulesList() {
 
   // Search input
   html += '<div class="rules-toolbar">'
-    + '<input type="text" id="rules-search-input" placeholder="Search rules..." value="' + (_rulesSearch || '') + '" '
+    + '<input type="text" id="rules-search-input" placeholder="Search rules..." value="' + esc(_rulesSearch || '') + '" '
     + 'class="rules-search" '
     + 'onkeyup="rulesSearchUpdate(this.value)">'
     + '<button class="btn btn-primary btn-sm rules-new-btn" onclick="rulesShowCreateForm()">' + ICON('bolt') + ' New Rule</button>'
@@ -642,10 +702,21 @@ function renderRulesList() {
   rulesEl.innerHTML = html;
 }
 
+// The list re-renders with the search box in it, so focus and the caret are put back.
+// Before, each key press left the box without focus.
 function rulesSearchUpdate(val) {
-  _rulesSearch = val || '';
+  var v = val || '';
+  if (v === _rulesSearch) return;   // arrow keys, shift: nothing to filter
+  var box = document.getElementById('rules-search-input');
+  var caret = box && typeof box.selectionStart === 'number' ? box.selectionStart : v.length;
+  _rulesSearch = v;
   _rulesPage = 0; // Reset to first page
   renderRulesList();
+  var nb = document.getElementById('rules-search-input');
+  if (nb && nb.focus) {
+    nb.focus();
+    try { nb.setSelectionRange(caret, caret); } catch(e) {}
+  }
 }
 
 function rulesNextPage() {
@@ -674,7 +745,7 @@ function createRuleCategoryChanged() {
   var cat = LCATS.find(function(c) { return c.id === catId; });
   var subs = cat ? (cat.subcats || []) : [];
   subSelect.innerHTML = '<option value="">— None —</option>'
-    + subs.map(function(s) { return '<option value="' + s + '">' + s + '</option>'; }).join('');
+    + subs.map(function(s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
 }
 
 function createRuleSave() {
@@ -714,7 +785,8 @@ function createRuleSave() {
       if (!learned) { try { learned = JSON.parse(localStorage.getItem('learnedMappings') || '{}'); } catch(e) { learned = {}; } }
       if (learned[k]) { delete learned[k]; removed++; }
     } else if (LRULES[k] && k !== merchant) {
-      delete LRULES[k]; removed++;
+      if (typeof removeRuleKey === 'function') removeRuleKey(k); else delete LRULES[k];
+      removed++;
     }
   });
   if (learned) { try { localStorage.setItem('learnedMappings', JSON.stringify(learned)); } catch(e) {} }
@@ -773,13 +845,16 @@ function saveRuleCard(card) {
     }
     try { localStorage.setItem('learnedMappings', JSON.stringify(learned)); } catch(e) {}
   } else {
-    // Update LRULES with pattern support
-    LRULES[merchant] = {
+    // Update LRULES with pattern support. Marked as yours, so a built-in rule you
+    // edited isn't put back to its built-in category when the built-ins are updated.
+    var prevRule = (LRULES[merchant] && typeof LRULES[merchant] === 'object') ? LRULES[merchant] : null;
+    LRULES[merchant] = Object.assign({}, prevRule, {
       catId: newCatId,
       subcat: newSubcat,
       pattern: newPattern || 'exact',
-      confidence: 'HIGH'
-    };
+      confidence: 'HIGH',
+      userModified: true
+    });
     try { save(K.rules, LRULES); } catch(e) {}
   }
 
@@ -851,7 +926,7 @@ function ruleEditCatChanged(selectEl) {
   var cat = LCATS.find(function(c) { return c.id === selectEl.value; });
   var subs = cat ? (cat.subcats || []) : [];
   subcatSel.innerHTML = '<option value="">— None —</option>'
-    + subs.map(function(s) { return '<option value="' + s + '">' + s + '</option>'; }).join('');
+    + subs.map(function(s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
 }
 
 
@@ -866,8 +941,9 @@ function setCatFilter(f) {
   renderCategories();
 }
 
+// A built-in rule is turned off (autocategorise.js removeRuleKey), so it doesn't come back
 function deleteRule(merchant) {
-  delete LRULES[merchant];
+  if (typeof removeRuleKey === 'function') removeRuleKey(merchant); else delete LRULES[merchant];
   try { save(K.rules, LRULES); } catch(e) {}
   renderCategories();
   toast('Rule removed');
@@ -938,7 +1014,7 @@ function inlineAssignCat(selectEl) {
     if (subcatSel) {
       var newSubcats = getSubcats(catId);
       subcatSel.innerHTML = '<option value="">—</option>'
-        + newSubcats.map(function(s) { return '<option value="' + s + '">' + s + '</option>'; }).join('');
+        + newSubcats.map(function(s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
       subcatSel.dataset.hydrated = '1'; // full list now present; skip lazy re-hydrate
     }
   }
@@ -988,7 +1064,7 @@ function openRuleModal(opts) {
   var catSel = document.getElementById('create-rule-category');
   if (catSel) {
     catSel.innerHTML = '<option value="">— Select Category —</option>'
-      + LCATS.map(function(c) { return '<option value="' + c.id + '">' + c.name + '</option>'; }).join('');
+      + LCATS.map(function(c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
     catSel.value = opts.catId || '';
   }
   // Subcategory select (built from the chosen category)
@@ -1156,7 +1232,7 @@ function ruleModalScan() {
       var oCat = LCATS.find(function(c) { return c.id === o.catId; });
       var winsNote = _overlapPrecedenceNote(merchant, pattern, o.key, o.pattern);
       html += '<label class="cr-ov-item">'
-        + '<input type="checkbox" class="rule-conflict-cb cr-ov-cb" data-key="' + esc(o.key).replace(/"/g, '&quot;') + '" data-source="' + o.source + '"/>'
+        + '<input type="checkbox" class="rule-conflict-cb cr-ov-cb" data-key="' + esc(o.key).replace(/"/g, '&quot;') + '" data-source="' + esc(o.source) + '"/>'
         + '<span><strong>' + esc(o.key) + '</strong> <span class="tone-muted">(' + (o.pattern === 'contains' ? '◡ contains' : '= exact') + ')</span> → '
         + (oCat ? esc(oCat.name) : esc(o.catId)) + (o.subcat ? ' › ' + esc(o.subcat) : '')
         + (o.source === 'learned' ? ' <span class="tone-green">· auto-learned</span>' : '')
@@ -1304,7 +1380,7 @@ function populateCatSelect() {
     return !c.type || c.type === "both" || c.type === type;
   });
   catSel.innerHTML = filtered.map(function(c) {
-    return "<option value=\"" + c.id + "\">" + c.name + "</option>";
+    return "<option value=\"" + esc(c.id) + "\">" + esc(c.name) + "</option>";
   }).join("");
   // Restore previous selection if still valid
   if (curVal && catSel.querySelector("option[value=\"" + curVal + "\"]")) {
@@ -1326,7 +1402,7 @@ function refreshSubcatSelect() {
   var subcats = cat && cat.subcats ? cat.subcats : [];
   subcatSel.innerHTML = "<option value=\"\">No subcategory</option>" +
     subcats.map(function(s) {
-      return "<option value=\"" + s + "\">" + s + "</option>";
+      return "<option value=\"" + esc(s) + "\">" + esc(s) + "</option>";
     }).join("");
 }
 
@@ -1369,13 +1445,28 @@ function promptAddSubcat(catId) {
   toast('Subcategory added');
 }
 
+// One tap used to delete the subcategory for good. Now it can be undone for a few
+// seconds (or, without the undo toast, is confirmed first).
 function deleteSubcat(catId, subcatName) {
   const cat = LCATS.find(c => c.id === catId);
   if (!cat || !cat.subcats) return;
+  const at = cat.subcats.indexOf(subcatName);
+  if (at === -1) return;
+  const canUndo = typeof showUndoToast === 'function';
+  if (!canUndo && !confirm('Remove the subcategory "' + subcatName + '" from ' + cat.name + '?')) return;
   cat.subcats = cat.subcats.filter(s => s !== subcatName);
   save(K.categories, LCATS);
   renderCategories();
-  toast('Subcategory removed');
+  if (!canUndo) { toast('Subcategory removed'); return; }
+  showUndoToast('Subcategory "' + subcatName + '" removed', 8000, function() {
+    const c = LCATS.find(x => x.id === catId);
+    if (!c) return;
+    if (!c.subcats) c.subcats = [];
+    if (c.subcats.indexOf(subcatName) === -1) c.subcats.splice(Math.min(at, c.subcats.length), 0, subcatName);
+    save(K.categories, LCATS);
+    renderCategories();
+    toast('Subcategory restored');
+  });
 }
 
 // ── Import / Export categories ────────────────────────────────
@@ -1397,7 +1488,9 @@ function importCategories(event) {
       const imported = JSON.parse(e.target.result);
       if (!Array.isArray(imported) || !imported[0]?.name) throw new Error('Invalid format');
       if (!confirm('Replace your current categories with ' + imported.length + ' imported categories? This cannot be undone.')) return;
+      const oldCats = LCATS;
       LCATS = imported;
+      remapAfterCategoryImport(oldCats, LCATS);
       // Normalise icons on import too (imports may carry legacy emoji from an older export).
       if (typeof legacyIconToKey === 'function') {
         LCATS.forEach(function(c) { c.icon = legacyIconToKey(c.icon); });
@@ -1413,6 +1506,52 @@ function importCategories(event) {
     event.target.value = '';
   };
   reader.readAsText(file);
+}
+
+// After categories are replaced, transactions and budgets keep ids that still exist;
+// one whose category id has gone is moved to the new category with the same name, and
+// otherwise a transaction becomes uncategorised. Before, they pointed at ids that no
+// longer existed. A budget with no category of the same name is kept as it is (not
+// shown), so importing the old categories again brings it back.
+function remapAfterCategoryImport(oldCats, newCats) {
+  const ids = {}, byName = {}, oldName = {};
+  (newCats || []).forEach(c => { if (c && c.id) { ids[c.id] = c; byName[String(c.name || '').trim().toLowerCase()] = c; } });
+  (oldCats || []).forEach(c => { if (c && c.id) oldName[c.id] = c.name; });
+  const KEEP = { other: true, transfers: true };   // used by the app whether listed or not
+  const target = id => {
+    if (!id || ids[id] || KEEP[id]) return null;
+    const hit = oldName[id] ? byName[String(oldName[id]).trim().toLowerCase()] : null;
+    return hit || false;   // false: no category of that name
+  };
+  let txChanged = false;
+  TX.forEach(t => {
+    const to = target(t.catId);
+    if (to === null) return;
+    if (to) { t.catId = to.id; t.category = to.name; }
+    else { t.catId = 'other'; t.category = 'Other'; }
+    txChanged = true;
+  });
+  if (txChanged) save(K.tx, TX);
+  const moveKeys = (obj) => {
+    let ch = false;
+    Object.keys(obj || {}).forEach(id => {
+      const to = target(id);
+      if (!to || obj[to.id] !== undefined) return;   // kept as it is
+      obj[to.id] = obj[id]; delete obj[id]; ch = true;
+    });
+    return ch;
+  };
+  if (typeof LBUDGETS !== 'undefined' && moveKeys(LBUDGETS)) save(K.lbudgets, LBUDGETS);
+  if (typeof kcBudgets === 'function') { const b = kcBudgets(); if (moveKeys(b)) save(K.budgetsV2, b); }
+  // Rules follow a renamed id too; one with no category of that name is left as it is
+  let rulesChanged = false;
+  Object.keys(LRULES).forEach(k => {
+    const r = LRULES[k];
+    if (!r || typeof r !== 'object') return;
+    const to = target(r.catId);
+    if (to) { r.catId = to.id; rulesChanged = true; }
+  });
+  if (rulesChanged) save(K.rules, LRULES);
 }
 
 function resetDefaultCategories() {

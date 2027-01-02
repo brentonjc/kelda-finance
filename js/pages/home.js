@@ -162,7 +162,7 @@ function hmTileLooks(p, B) {
   if (!list.length) return '<h2>Worth a look</h2><div class="c-panel c-empty">Nothing needs a look for ' + hmEsc(p.label) + '.</div>';
   return '<h2>Worth a look <small>' + list.length + '</small></h2><div class="c-list">' + list.slice(0, 5).map(function(i) {
     return '<div class="hm-look"><button class="c-row" onclick="go(\'' + i.act + '\')"><span><span class="t">' + hmEsc(i.t) + '</span><span class="d">' + hmEsc(i.d) + '</span></span><span></span>' + HM_CHEV + '</button>'
-      + '<button class="hm-x" aria-label="Dismiss: ' + hmEsc(i.t) + '" onclick="hmDismiss(\'' + hmEsc(i.key).replace(/'/g, '&#39;') + '\')">Dismiss</button></div>';
+      + '<button class="hm-x" aria-label="Dismiss: ' + hmEsc(i.t) + '" onclick="hmDismiss(\'' + jsq(i.key) + '\')">Dismiss</button></div>';
   }).join('') + '</div>';
 }
 
@@ -277,10 +277,10 @@ function hmEditTools(t, idx, n) {
   var names = { s: 'Small', m: 'Medium', l: 'Large' };
   var name = (HM_TILES.find(function(d) { return d.id === t.id; }) || {}).name || t.id;
   return '<div class="hm-tools" role="group" aria-label="' + hmEsc(name) + '">'
-    + '<button class="c-btn" ' + (idx === 0 ? 'disabled' : '') + ' aria-label="Move ' + hmEsc(name) + ' up" onclick="hmMove(\'' + t.id + '\',-1)">↑</button>'
-    + '<button class="c-btn" ' + (idx === n - 1 ? 'disabled' : '') + ' aria-label="Move ' + hmEsc(name) + ' down" onclick="hmMove(\'' + t.id + '\',1)">↓</button>'
-    + '<div class="c-seg" role="group" aria-label="Size">' + ['s', 'm', 'l'].map(function(s) { return '<button aria-pressed="' + (t.size === s) + '" onclick="hmSize(\'' + t.id + '\',\'' + s + '\')">' + names[s] + '</button>'; }).join('') + '</div>'
-    + '<button class="c-btn" onclick="hmShow(\'' + t.id + '\',false)">Hide</button></div>';
+    + '<button class="c-btn" ' + (idx === 0 ? 'disabled' : '') + ' aria-label="Move ' + hmEsc(name) + ' up" onclick="hmMove(\'' + jsq(t.id) + '\',-1)">↑</button>'
+    + '<button class="c-btn" ' + (idx === n - 1 ? 'disabled' : '') + ' aria-label="Move ' + hmEsc(name) + ' down" onclick="hmMove(\'' + jsq(t.id) + '\',1)">↓</button>'
+    + '<div class="c-seg" role="group" aria-label="Size">' + ['s', 'm', 'l'].map(function(s) { return '<button aria-pressed="' + (t.size === s) + '" onclick="hmSize(\'' + jsq(t.id) + '\',\'' + s + '\')">' + names[s] + '</button>'; }).join('') + '</div>'
+    + '<button class="c-btn" onclick="hmShow(\'' + jsq(t.id) + '\',false)">Hide</button></div>';
 }
 
 // ── Render ─────────────────────────────────────────────────────
@@ -312,7 +312,7 @@ function kdHomeRender() {
   if (hmEditing && hidden.length) {
     h += '<section class="c-sec"><h2>Add a tile</h2><div class="c-list">' + hidden.map(function(t) {
       var name = (HM_TILES.find(function(d) { return d.id === t.id; }) || {}).name;
-      return '<button class="c-row" onclick="hmShow(\'' + t.id + '\',true)"><span class="t">' + hmEsc(name) + '</span><span class="r c-ok">Add</span><span></span></button>';
+      return '<button class="c-row" onclick="hmShow(\'' + jsq(t.id) + '\',true)"><span class="t">' + hmEsc(name) + '</span><span class="r c-ok">Add</span><span></span></button>';
     }).join('') + '</div></section>';
   }
   h += '</div>';
