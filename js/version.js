@@ -27,11 +27,31 @@
 //  Writing guide: docs/specs/whats-new.md §6.
 // ═══════════════════════════════════════════════════════════════
 
-var APP_VERSION = '2.12.4';
+var APP_VERSION = '2.13.0';
 
 // Newest first. `date` is ISO YYYY-MM-DD. `notes` is a short list
 // of human-readable highlights shown in the Settings history.
 var APP_CHANGELOG = [
+  {
+    version: '2.13.0',
+    date: '2027-01-02',
+    title: 'Your data, kept safe',
+    headline: 'Know your data is saved, kept and backed up',
+    highlight: true,
+    benefits: [
+      'Kelda tells you straight away if a change couldn’t be saved, instead of losing it',
+      'Settings shows how full storage is, whether the browser keeps your data, and your last backup',
+      'Changes in another tab are no longer overwritten, and custom categories survive updates',
+    ],
+    link: { page: 'settings', label: 'See your data' },
+    notes: [
+      'When browser storage is full, a save used to fail silently. Kelda now shows a warning with Back up now, and an import that can’t be saved is not added',
+      'Kelda asks the browser to keep its data, and warns at sign-in once storage is 80% full',
+      'If Kelda is changed in another tab, this tab stops saving until you reload, so it can’t overwrite newer figures',
+      'After an import, Kelda offers a backup when the last one is more than a week old',
+      'New built-in categories are added alongside yours, rather than replacing your list',
+    ],
+  },
   {
     version: '2.12.4',
     date: '2027-01-02',

@@ -21,6 +21,32 @@ function _settHasPIN(profileId) {
   try { return !!(PINS && PINS[profileId]); } catch(e) { return false; }
 }
 
+// ── Your data on this device ───────────────────────────────────
+// Kelda keeps everything in this browser only, so this card says how full storage is,
+// whether the browser has agreed to keep it, and when it was last backed up.
+function settingsDataCardHtml() {
+  var used = typeof kfStorageUsed === 'function' ? kfStorageUsed() : 0;
+  var share = typeof KF_STORAGE_LIMIT !== 'undefined' ? used / KF_STORAGE_LIMIT : 0;
+  var last = load(K.lastFullBackup);
+  var days = last ? Math.floor((new Date(today() + 'T00:00:00') - new Date(last + 'T00:00:00')) / 86400000) : null;
+  var lastTxt = days === null ? 'Never' : days === 0 ? 'Today' : days === 1 ? 'Yesterday' : days + ' days ago';
+  var kept = typeof kfPersisted === 'undefined' || kfPersisted === null ? 'Not confirmed by this browser'
+    : kfPersisted ? 'Yes, the browser will keep it' : 'No, the browser may clear it';
+  var ios = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent || '');
+  var standalone = typeof navigator !== 'undefined' && navigator.standalone === true;
+  var h = '<div class="card mb">';
+  h += '<div class="section-label section-label--mb10">Your data on this device</div>';
+  h += '<p class="sett-desc">Kelda keeps your data in this browser only. A backup file is the only copy anywhere else.</p>';
+  h += '<div class="sett-data-row"><span>Storage used</span><span class="' + (share >= 0.8 ? 'sett-data-warn' : '') + '">'
+    + (typeof kfFmtMB === 'function' ? kfFmtMB(used) : '') + ' of about 5 MB (' + Math.round(share * 100) + '%)</span></div>';
+  h += '<div class="sett-data-row"><span>Kept by the browser</span><span class="' + (kfPersisted === false ? 'sett-data-warn' : '') + '">' + kept + '</span></div>';
+  h += '<div class="sett-data-row"><span>Last backup</span><span class="' + (days === null || days >= 30 ? 'sett-data-warn' : '') + '">' + lastTxt + '</span></div>';
+  if (ios && !standalone) h += '<p class="sett-desc">On iPhone and iPad, add Kelda to your Home Screen from the Share menu. Safari can clear data for sites that aren’t, after 7 days without a visit.</p>';
+  h += '<button class="btn btn-primary btn-sm" onclick="exportFullBackup();renderSettings()">Back up now</button>';
+  h += '</div>';
+  return h;
+}
+
 // ── Main render ───────────────────────────────────────────────
 
 function renderSettings() {
@@ -126,6 +152,9 @@ function renderSettings() {
 
   // Beta features (Tax opt-in lives in js/pages/tax.js)
   if (typeof taxSettingsCardHtml === 'function') html += taxSettingsCardHtml();
+
+  // Your data on this device: storage used, whether the browser keeps it, last backup
+  html += settingsDataCardHtml();
 
   // ════════════════════════════════════════════════════════════
   // 3E — SETUP WIZARD

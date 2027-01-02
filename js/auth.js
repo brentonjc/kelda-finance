@@ -127,6 +127,7 @@ function unlock(){
   if(_fab)_fab.style.removeProperty('display');
   try { applyUserConfig(); } catch(e) { console.warn('applyUserConfig:', e); }
   resetSessionTimer();
+  try { if (typeof kfCheckStorage === 'function') kfCheckStorage(); } catch(e) { console.warn('kfCheckStorage:', e); }
   // Activity events restart the timeout
   ['click','keydown','touchstart'].forEach(function(ev) {
     document.addEventListener(ev, resetSessionTimer, { passive: true });

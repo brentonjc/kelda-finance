@@ -63,7 +63,7 @@ function loadApp({ withAutoCat = false } = {}) {
     // export.js escapes CSV text with storage.js's esc() and remembers column
     // choices with load()/save(); load just those helpers
     const storageSrc = fs.readFileSync(path.join(ROOT, 'js/storage.js'), 'utf8');
-    for (const fn of ['esc', 'load', 'save']) {
+    for (const fn of ['esc', 'load', 'save', 'saveChecked']) {
       vm.runInContext(storageSrc.match(new RegExp('^function ' + fn + '\\(.*$', 'm'))[0], ctx);
     }
     ctx.K.csvMaps = 'cff_csv_maps';
