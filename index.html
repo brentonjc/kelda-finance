@@ -1672,6 +1672,8 @@ window.addEventListener('unhandledrejection',function(e){
 
   <!-- ═══ BILLS ═══ -->
   <div class="page" id="page-bills">
+    <div id="bills-calm" class="calm bl-c" hidden></div>
+    <div id="bills-classic">
     <div class="bl-page-header">
       <div>
         <div class="page-title">Bills</div>
@@ -1683,6 +1685,7 @@ window.addEventListener('unhandledrejection',function(e){
           <div class="notif-dot" id="bl-review-dot">0</div>
         </button>
         <button class="bl-icon-action" id="bl-remind-btn" title="Reminder settings" aria-label="Bill reminder settings" onclick="blOpenRemindersModal()"><i class="ti ti-bell"></i></button>
+        <button class="btn btn-ghost btn-sm btn--pill" onclick="blcClassic(false)"><i class="ti ti-sparkles"></i> Try the new Bills page</button>
         <button class="btn btn-primary btn-sm btn--pill" onclick="blOpenAddModal()">＋ Add Bill</button>
       </div>
     </div>
@@ -1835,6 +1838,7 @@ window.addEventListener('unhandledrejection',function(e){
     <!-- ══ SUBSCRIPTIONS ══ -->
     <div class="bl-panel" id="bl-panel-subs" role="tabpanel" style="display:none">
       <div id="bl-subs-content"></div>
+    </div>
     </div>
   </div>
 
@@ -3446,6 +3450,7 @@ window.addEventListener('unhandledrejection',function(e){
 <script defer src="js/pages/dashboard.js"></script>
 <script defer src="js/pages/home.js"></script>
 <script defer src="js/pages/spending.js"></script>
+<script defer src="js/pages/bills-calm.js"></script>
 <script defer src="js/pages/insights.js"></script>
 <script defer src="js/pages/transactions.js"></script>
 <script defer src="js/pages/bills.js"></script>

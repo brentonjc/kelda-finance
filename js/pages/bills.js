@@ -628,6 +628,9 @@ function blSetTab(t) {
 // ══════════════════════════════════════════════════════════════
 function renderBills() {
   blEnsureBillsReady();
+  // The calm Bills page draws instead, unless the classic page is chosen (bills-calm.js).
+  // Reminders still go out, since the classic banner that sends them isn't drawn.
+  if (typeof blcRender === 'function' && blcRender()) { blMaybeNotify(); return; }
   blRenderReviewButton();
   blRenderDueSoonBanner();
   blRenderTabPanel();
