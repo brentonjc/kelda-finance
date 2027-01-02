@@ -50,7 +50,7 @@ function txFillForm(t){
   v('tx-name', t.name||'');
   v('tx-amount', t.amount!=null?t.amount:'');
   v('tx-desc', t.description||'');
-  v('tx-account', t.account||'');
+  populateTxAcctSelect(txAcctKey(t));
   v('tx-person', t.person||'brenton');
   populateCatSelect();
   if(t.catId||t.category){ v('tx-cat', catIdFor(t.catId||t.category)); refreshSubcatSelect(); }
@@ -69,7 +69,7 @@ function openTxModal(id){
     // New entry: expense is the common case. Clear leftovers from a previous edit;
     // otherwise keep a cancelled draft so an accidental close doesn't lose typing.
     if(_txModalWasEdit) txFillForm({type:'expense'});
-    else { var ty=document.getElementById('tx-type'); if(ty)ty.value='expense'; populateCatSelect(); }
+    else { var ty=document.getElementById('tx-type'); if(ty)ty.value='expense'; populateCatSelect(); var ta=document.getElementById('tx-account'); populateTxAcctSelect(ta?ta.value:''); }
     var d=document.getElementById('tx-date'); if(d&&!d.value)d.value=today();
   }
   _txModalWasEdit=!!t;
@@ -197,7 +197,9 @@ function addTx(){
   if(typeof qsCheckAndAutoComplete==='function')qsCheckAndAutoComplete();
 }
 
-function delTx(id){TX=TX.filter(t=>t.id!==id);save(K.tx,TX);renderTx();toast('🗑️ Deleted');}
+// Its transfer pair goes with it (transfers.js), so the pair isn't left counting a
+// transaction that's gone
+function delTx(id){TX=TX.filter(t=>t.id!==id);save(K.tx,TX);if(typeof trRemovePairsFor==='function')trRemovePairsFor([id]);renderTx();toast('🗑️ Deleted');}
 
 
 function inlineAssignAccount(sel) {
@@ -268,6 +270,59 @@ function buildMonthFilter(){
   sel.innerHTML='<option value="">All Time</option>'+months.map(m=>`<option value="${esc(m)}" ${m===cur?'selected':''}>${new Date(m+'-02').toLocaleString('default',{month:'long',year:'numeric'})}</option>`).join('');
 }
 
+// ── Accounts ──────────────────────────────────────────────────
+// A transaction's account is a Bank Accounts id (ACCOUNTS). Before, this page used fixed
+// codes (offset, home, brenton, shelley, joint) that didn't match the real ids, and an
+// import saved the file's own text, so most accounts showed as "—".
+// Old codes still read: brenton and shelley were the two savings accounts (as networth.js
+// reads them), joint was "Joint / Other". Any other text is shown as it was saved.
+var TX_LEGACY_ACCT = { brenton: 'sav1', shelley: 'sav2' };
+function txAccounts(){ return (typeof ACCOUNTS !== 'undefined' && ACCOUNTS) || []; }
+function txAcctById(id){ return txAccounts().find(function(a){ return a.id === id; }) || null; }
+// The ACCOUNTS id a transaction belongs to, or its saved text when it matches none
+function txAcctKey(t){
+  var a = String((t && t.account) || '');
+  if (!a || txAcctById(a)) return a;
+  var legacy = TX_LEGACY_ACCT[a];
+  return legacy && txAcctById(legacy) ? legacy : a;
+}
+function txAcctLabelFor(key){
+  if (!key) return '—';
+  var acct = txAcctById(key);
+  if (acct) return acct.name || acct.id;
+  if (key === 'brenton' || key === 'shelley') return getUserName(key) + ' Savings';
+  if (key === 'joint') return 'Joint / Other';
+  return key;
+}
+function txAcctLabel(t){ return txAcctLabelFor(txAcctKey(t)); }
+// Options: every account, then any saved text that matches none (so it can still be picked)
+function txAcctOptions(extraKeys, cur, placeholder){
+  var seen = {}, html = '<option value="">' + esc(placeholder) + '</option>';
+  txAccounts().forEach(function(a){
+    seen[a.id] = true;
+    html += '<option value="' + esc(a.id) + '"' + (a.id === cur ? ' selected' : '') + '>' + esc(a.name || a.id) + '</option>';
+  });
+  (extraKeys || []).forEach(function(k){
+    if (!k || seen[k]) return; seen[k] = true;
+    html += '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(txAcctLabelFor(k)) + '</option>';
+  });
+  return html;
+}
+function buildAcctFilter(){
+  const sel=document.getElementById('tx-filter-account');
+  if(!sel)return;
+  const cur=sel.value;
+  const keys=[...new Set(TX.map(txAcctKey))].sort();
+  sel.innerHTML=txAcctOptions(keys,cur,'All Accounts');
+  if(cur)sel.value=cur;
+}
+function populateTxAcctSelect(cur){
+  const sel=document.getElementById('tx-account');
+  if(!sel)return;
+  sel.innerHTML=txAcctOptions([cur],cur,'— Select Account —');
+  sel.value=cur||'';
+}
+
 // Shared date formatter + cache. Dates repeat heavily across rows, so a cached
 // Intl.DateTimeFormat replaces the per-row `new Date().toLocaleDateString()`
 // (measured: 102ms → ~2ms at 2,579 rows).
@@ -299,11 +354,7 @@ function txHydrateSelect(sel){
           return '<option value="' + esc(s) + '"' + (t.subcat === s ? ' selected' : '') + '>' + esc(s) + '</option>';
         }).join('');
   } else if (field === 'account') {
-    var labels = { offset:'Offset', home:'Home', brenton:getUserName('brenton'), shelley:getUserName('shelley'), joint:'Joint' };
-    sel.innerHTML = '<option value="">—</option>'
-      + ['offset','home','brenton','shelley','joint'].map(function(a){
-          return '<option value="' + a + '"' + (((t.account||t.person||'') === a) ? ' selected' : '') + '>' + esc(labels[a]) + '</option>';
-        }).join('');
+    sel.innerHTML = txAcctOptions([txAcctKey(t)], txAcctKey(t), '—');
   }
   if (cur) sel.value = cur;
 }
@@ -344,9 +395,8 @@ function txMakeRow(t){
   const curCatId=catIdFor(t.catId||t.category);
   const curCatName=catNameFor(curCatId);
   const curSub=t.subcat||'';
-  const acctLabels={offset:'Offset',home:'Home',brenton:getUserName('brenton'),shelley:getUserName('shelley'),joint:'Joint'};
-  const curAcct=t.account||t.person||'';
-  const curAcctLabel=acctLabels[curAcct]||'—';
+  const curAcct=txAcctKey(t);
+  const curAcctLabel=txAcctLabelFor(curAcct);
   const lazyAttrs='onmousedown="txHydrateSelect(this)" onfocus="txHydrateSelect(this)"';
   tr.innerHTML='<td><input type="checkbox" class="tx-check tx-row-check" data-id="'+esc(t.id)+'"'+(_txSelected.has(t.id)?' checked':'')+' onchange="onTxRowCheck(this)" title="Select"/></td>'
     +'<td>'+dateStr+'</td>'
@@ -433,6 +483,7 @@ function txLoadMore(){
 
 function renderTx(){
   buildMonthFilter();
+  buildAcctFilter();
   buildTxCatFilter();
   populateTxCatSelect();
   const fm=document.getElementById('tx-filter-month')?.value||'';
@@ -446,7 +497,7 @@ function renderTx(){
   if(ft)data=data.filter(t=>t.type===ft);
   if(fc)data=data.filter(t=>t.catId===fc||(t.category||'')===(LCATS.find(c=>c.id===fc)||{}).name);
   if(fs)data=data.filter(t=>(t.subcat||'')===fs);
-  if(fa)data=data.filter(t=>(t.account||t.person||'')===fa);
+  if(fa)data=data.filter(t=>txAcctKey(t)===fa);
   if(fq)data=data.filter(t=>(t.name||'').toLowerCase().includes(fq)||(t.description||'').toLowerCase().includes(fq)||(t.category||'').toLowerCase().includes(fq));
   // Show/hide clear-filters button
   const hasFilter=fm||ft||fc||fs||fa||fq;

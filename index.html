@@ -1564,11 +1564,7 @@ window.addEventListener('unhandledrejection',function(e){
         </select>
         <select id="tx-filter-account" onchange="renderTx()">
           <option value="">All Accounts</option>
-          <option value="offset">Offset Account</option>
-          <option value="home">Home Transaction</option>
-          <option value="brenton" data-profile-name="brenton" data-label-suffix=" Savings">Profile 1 Savings</option>
-          <option value="shelley" data-profile-name="shelley" data-label-suffix=" Savings">Profile 2 Savings</option>
-          <option value="joint">Joint / Other</option>
+          <!-- Bank Accounts, filled in by transactions.js -->
         </select>
         <input type="text" id="tx-filter-search" placeholder="Search merchant / description..."
           oninput="txSearchInput()"/>
@@ -1637,11 +1633,7 @@ window.addEventListener('unhandledrejection',function(e){
         <div><label class="lbl">Account</label>
           <select id="tx-account">
             <option value="">— Select Account —</option>
-            <option value="offset">Offset Account</option>
-            <option value="home">Home Transaction</option>
-            <option value="brenton" data-profile-name="brenton" data-label-suffix=" Savings">Profile 1 Savings</option>
-            <option value="shelley" data-profile-name="shelley" data-label-suffix=" Savings">Profile 2 Savings</option>
-            <option value="joint">Joint / Other</option>
+          <!-- Bank Accounts, filled in by transactions.js -->
           </select>
         </div>
         <div><label class="lbl">Description / Notes</label><input type="text" id="tx-desc" placeholder="Optional notes..."/></div>
@@ -2909,7 +2901,7 @@ window.addEventListener('unhandledrejection',function(e){
           <div class="sr-intro-ico"><i class="ti ti-robot"></i></div>
           <div>
             <div class="sr-intro-title">Auto-Learned</div>
-            <div class="sr-intro-text">Patterns the app learns when you categorise transactions. Promoted to Confirmed with one click.</div>
+            <div class="sr-intro-text">When you change a transaction’s category, Kelda saves a rule for that merchant, listed here as a Rule. Patterns learned by earlier versions show as Auto-Learned and can be confirmed with one click.</div>
           </div>
         </div>
         <div class="sr-intro-item">
@@ -2923,7 +2915,7 @@ window.addEventListener('unhandledrejection',function(e){
           <div class="sr-intro-ico"><i class="ti ti-123"></i></div>
           <div>
             <div class="sr-intro-title">Priority order</div>
-            <div class="sr-intro-text">Transfers → Confirmed Rules → High-confidence Learned → Keywords → Low-confidence Learned → Amount signal.</div>
+            <div class="sr-intro-text">Transfers → Rules (Exact, then the longest Contains) → built-in keywords. Anything else stays uncategorised for you to review.</div>
           </div>
         </div>
       </div>
