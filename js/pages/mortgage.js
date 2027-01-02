@@ -66,25 +66,22 @@ function mortgageSwitchProp(idx) {
 
 function mortgageAddProperty() {
   var props = _mortgageEnsureProps();
+  var name = 'Property ' + (props.length + 1);
+  name = (window.prompt('Name this property:', name) || '').trim() || name;
   var newProp = {
     id: Date.now(),
-    name: 'Property ' + (props.length + 1),
+    name: name,
     balance: 0, original: 0, rate: 0, years: 0,
     homeValue: 0, reptype: 'pi', offset: 0, offsetName: 'Offset Account',
     acquiredDate: '', purchasePrice: 0, linkedLiabilityId: null
   };
   props.push(newProp);
   try { save(K.mortgage, MORTGAGE); } catch(e) {}
+  // Keep what's typed for the current property, but only store it when it's saved
+  _mortgageSaveActive();
   _mortgagePropIdx = props.length - 1;
   renderMortgage();
   mortgageRenderTabs();
-  // Let user rename the property
-  var newName = window.prompt('Name this property:', newProp.name);
-  if (newName && newName.trim()) {
-    props[_mortgagePropIdx].name = newName.trim();
-    try { save(K.mortgage, MORTGAGE); } catch(e) {}
-    mortgageRenderTabs();
-  }
 }
 
 function mortgageDeleteProp(idx) {
@@ -102,6 +99,7 @@ function mortgageDeleteProp(idx) {
   delete values[nwPropKey(p)];
   save(K.propMonthly, values);
   delete _mortgageUnsaved[nwPropKey(p)];
+  if (idx === 0) MORTGAGE.acquiredDate = props[0].acquiredDate || ''; // net worth falls back to this
   if (_mortgagePropIdx >= props.length) _mortgagePropIdx = props.length - 1;
   try { save(K.mortgage, MORTGAGE); } catch(e) {}
   renderMortgage();
@@ -409,19 +407,25 @@ function updateCTOffsetBanner(balance,month){
   }
 }
 
+var _mortgageFormProp = null; // the property the form is showing
+
 function renderMortgage(){
   mortgageRenderTabs();
-  // Load active property into form fields
+  // Load active property into form fields. Where it has no value, clear what another property
+  // left there, as that would be saved to this one, but keep what's being typed for this one
   var p=_mortgageActiveProp();
   var m=p; // alias so remaining code below still works
-  if(m.balance)document.getElementById('m-balance').value=m.balance;
-  if(m.original)document.getElementById('m-original').value=m.original;
-  if(m.rate)document.getElementById('m-rate').value=m.rate;
-  if(m.years)document.getElementById('m-years').value=m.years;
-  if(m.homeValue)document.getElementById('m-homevalue').value=m.homeValue;
-  if(m.reptype)document.getElementById('m-reptype').value=m.reptype;
-  if(m.offset)document.getElementById('m-offset').value=m.offset;
-  if(m.offsetName)document.getElementById('m-offset-name').value=m.offsetName;
+  var sameProp=_mortgageFormProp===nwPropKey(p);
+  _mortgageFormProp=nwPropKey(p);
+  var fill=function(id,val,blank){if(val||!sameProp)document.getElementById(id).value=val||blank||'';};
+  fill('m-balance',m.balance);
+  fill('m-original',m.original);
+  fill('m-rate',m.rate);
+  fill('m-years',m.years);
+  fill('m-homevalue',m.homeValue);
+  fill('m-reptype',m.reptype,'pi');
+  fill('m-offset',m.offset);
+  fill('m-offset-name',m.offsetName);
   const acqEl=document.getElementById('m-acquired');
   if(acqEl)acqEl.value=m.acquiredDate||'';
   const ppEl=document.getElementById('m-purchase-price');

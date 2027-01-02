@@ -63,10 +63,19 @@ function _nwLinkedLiab(p) {
   if (!p.linkedLiabilityId || typeof LIABILITIES === 'undefined') return null;
   return LIABILITIES.find(function(l) { return l.id === p.linkedLiabilityId; }) || null;
 }
-// When a property, and so the mortgage on it, starts to count
+// When a property, and so the mortgage on it, starts to count. One with no date waits for the
+// earliest property that has one, or its own first recorded value or loan balance if that's
+// sooner. Older data may only have the date outside the properties list.
 function _nwPropStart(p) {
-  var l = _nwLinkedLiab(p);
-  return (p.acquiredDate || (l && l.openedDate) || '').slice(0, 7) || null;
+  var l = _nwLinkedLiab(p), own = p.acquiredDate || (l && l.openedDate);
+  if (own) return own.slice(0, 7);
+  var first = _nwProps().map(function(x) { return x.acquiredDate; }).filter(Boolean).sort()[0] || MORTGAGE.acquiredDate;
+  if (!first) return null;
+  var grid = (typeof LIAB_MONTHLY !== 'undefined' && LIAB_MONTHLY) || {}, starts = [first.slice(0, 7)];
+  [(load(K.propMonthly) || {})[nwPropKey(p)], grid[liabMortgageId(p)], l && grid[l.id]].forEach(function(points) {
+    starts = starts.concat(_nwMonths(points).filter(function(m) { return Number(points[m]) > 0; }));
+  });
+  return starts.sort()[0];
 }
 function nwPropKey(p) { return p.id !== undefined && p.id !== null ? String(p.id) : 'primary'; }
 
@@ -294,10 +303,15 @@ function _nwContext() {
   });
   ctx.eqPoints = Object.assign({}, load(K.eqHist) || {}, ctx.eqGrid);
   ctx.eqStart = null;
+  var undated = false;
   (typeof EQUITIES !== 'undefined' ? EQUITIES : []).forEach(function(h) {
     var d = (h.purchaseDate || h.grantDate || '').slice(0, 7);
-    if (d && (!ctx.eqStart || d < ctx.eqStart)) ctx.eqStart = d;
+    if (!d) undated = true;
+    else if (!ctx.eqStart || d < ctx.eqStart) ctx.eqStart = d;
   });
+  // A portfolio value recorded before the first purchase doesn't count, then or carried forward.
+  // With an undated holding the first purchase isn't known, so recorded values stand.
+  if (ctx.eqStart && !undated) Object.keys(ctx.eqPoints).forEach(function(m) { if (m < ctx.eqStart) delete ctx.eqPoints[m]; });
   return ctx;
 }
 
