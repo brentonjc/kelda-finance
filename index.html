@@ -684,8 +684,8 @@ window.addEventListener('unhandledrejection',function(e){
           <div class="ob-progress-track"><div class="ob-progress-fill" style="width:100%"></div></div>
         </div>
         <button class="ob-back" id="btn-back-security" onclick="obBackFromSecurity()">← Back</button>
-        <h2 class="ob-h2" tabindex="-1">Secure your data</h2>
-        <p class="ob-sub">Your PIN stays on this device. We never see it.</p>
+        <h2 class="ob-h2" tabindex="-1">Lock Kelda with a PIN</h2>
+        <p class="ob-sub">Your PIN locks the Kelda screen on this device, and we never see it. It doesn’t encrypt your data, so keep the device itself locked too.</p>
         <div class="ob-pin-section">
           <label class="ob-label">Your PIN</label>
           <div class="ob-pin-fields">
@@ -1019,7 +1019,7 @@ window.addEventListener('unhandledrejection',function(e){
 
           <div class="kl-foot">
             <button class="kl-link" id="kl-forgot" type="button" aria-expanded="false" aria-controls="kl-forgot-panel">Forgot PIN?</button>
-            <div class="kl-biom-hint"><i class="ti ti-lock"></i> PIN secured on this device</div>
+            <div class="kl-biom-hint"><i class="ti ti-lock"></i> The PIN locks the screen. Your data stays on this device</div>
           </div>
 
           <div class="kl-forgot-panel" id="kl-forgot-panel">
@@ -3746,7 +3746,7 @@ function obBuildRecap() {
     var labels = ob.selectedAssets.map(function(k) { return obAssetLabels[k] || k; });
     items.push({ ic: '<i class="ti ti-check"></i>', label: ob.selectedAssets.length + ' asset types tracked', sub: labels.join(' · ') });
   }
-  items.push({ ic: '<i class="ti ti-check"></i>', label: 'Secured with a PIN', sub: 'Stored only on this device' });
+  items.push({ ic: '<i class="ti ti-check"></i>', label: 'Locked with a PIN', sub: 'Locks the screen on this device' });
   if (u2) items.push({ ic: '<i class="ti ti-check"></i>', label: 'Shared with ' + u2, sub: 'They set their own PIN at first login' });
 
   var html = ''

@@ -238,7 +238,7 @@ function txFilterCatChanged() {
       .sort();
   }
   subSel.innerHTML = '<option value="">All Subcategories</option>'
-    + subcats.map(function(s) { return '<option value="' + s + '">' + s + '</option>'; }).join('');
+    + subcats.map(function(s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
 }
 
 function buildTxCatFilter() {
@@ -255,8 +255,8 @@ function buildTxCatFilter() {
   });
   sel.innerHTML = '<option value="">All Categories</option>'
     + visible.map(function(c) {
-        return '<option value="' + c.id + '"' + (c.id === cur ? ' selected' : '') + '>'
-          + c.name + '</option>';
+        return '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>'
+          + esc(c.name) + '</option>';
       }).join('');
 }
 
@@ -265,7 +265,7 @@ function buildMonthFilter(){
   if(!sel)return;
   const months=[...new Set(TX.map(t=>t.date.slice(0,7)))].sort().reverse();
   const cur=sel.value;
-  sel.innerHTML='<option value="">All Time</option>'+months.map(m=>`<option value="${m}" ${m===cur?'selected':''}>${new Date(m+'-02').toLocaleString('default',{month:'long',year:'numeric'})}</option>`).join('');
+  sel.innerHTML='<option value="">All Time</option>'+months.map(m=>`<option value="${esc(m)}" ${m===cur?'selected':''}>${new Date(m+'-02').toLocaleString('default',{month:'long',year:'numeric'})}</option>`).join('');
 }
 
 // Shared date formatter + cache. Dates repeat heavily across rows, so a cached
@@ -296,13 +296,13 @@ function txHydrateSelect(sel){
   } else if (field === 'subcat') {
     sel.innerHTML = '<option value="">—</option>'
       + getSubcats(t.catId || t.category).map(function(s){
-          return '<option value="' + s + '"' + (t.subcat === s ? ' selected' : '') + '>' + s + '</option>';
+          return '<option value="' + esc(s) + '"' + (t.subcat === s ? ' selected' : '') + '>' + esc(s) + '</option>';
         }).join('');
   } else if (field === 'account') {
     var labels = { offset:'Offset', home:'Home', brenton:getUserName('brenton'), shelley:getUserName('shelley'), joint:'Joint' };
     sel.innerHTML = '<option value="">—</option>'
       + ['offset','home','brenton','shelley','joint'].map(function(a){
-          return '<option value="' + a + '"' + (((t.account||t.person||'') === a) ? ' selected' : '') + '>' + labels[a] + '</option>';
+          return '<option value="' + a + '"' + (((t.account||t.person||'') === a) ? ' selected' : '') + '>' + esc(labels[a]) + '</option>';
         }).join('');
   }
   if (cur) sel.value = cur;
@@ -337,7 +337,7 @@ function txMakeRow(t){
   tr.addEventListener('click',function(e){txRowTap(e,t.id);});
   const isTr=isTransfer(t);
   if(isTr)tr.classList.add('transfer-excluded-row');
-  const personBadge=t.type==='income'?'<span class="tx-person-badge">'+(t.person==='brenton'?getUserName('brenton').charAt(0):t.person==='shelley'?getUserName('shelley').charAt(0):'J')+'</span>':'';
+  const personBadge=t.type==='income'?'<span class="tx-person-badge">'+esc(t.person==='brenton'?getUserName('brenton').charAt(0):t.person==='shelley'?getUserName('shelley').charAt(0):'J')+'</span>':'';
   const amtSign=t.type==='income'?'+':'-';
   const dateStr=txFmtDate(t.date);
   // Lazy selects: render only the current value; full lists build on interaction.
@@ -348,16 +348,16 @@ function txMakeRow(t){
   const curAcct=t.account||t.person||'';
   const curAcctLabel=acctLabels[curAcct]||'—';
   const lazyAttrs='onmousedown="txHydrateSelect(this)" onfocus="txHydrateSelect(this)"';
-  tr.innerHTML='<td><input type="checkbox" class="tx-check tx-row-check" data-id="'+t.id+'"'+(_txSelected.has(t.id)?' checked':'')+' onchange="onTxRowCheck(this)" title="Select"/></td>'
+  tr.innerHTML='<td><input type="checkbox" class="tx-check tx-row-check" data-id="'+esc(t.id)+'"'+(_txSelected.has(t.id)?' checked':'')+' onchange="onTxRowCheck(this)" title="Select"/></td>'
     +'<td>'+dateStr+'</td>'
     +'<td><span class="badge '+(t.type==='income'?'b-income':'b-expense')+'">'+(t.type==='income'?'Income':'Expense')+'</span>'+personBadge+(isTr?' <span class="badge b-transfer">'+ICON('refresh')+'</span>':'')+'</td>'
     +'<td class="tx-cell-clip tx-cell-name"'+(t.name?' title="'+esc(t.name)+'"':'')+'>'+(t.name?esc(t.name):'—')+(typeof taxTxBadge==='function'?taxTxBadge(t):'')+'</td>'
-    +'<td><select class="tx-cat-sel" data-id="'+t.id+'" data-field="cat" '+lazyAttrs+' onchange="inlineAssignCat(this)"><option value="'+curCatId+'" selected>'+curCatName+'</option></select></td>'
-    +'<td><select class="tx-cat-sel" data-id="'+t.id+'" data-field="subcat" '+lazyAttrs+' onchange="inlineAssignSubcat(this)"><option value="'+curSub+'" selected>'+(curSub||'—')+'</option></select></td>'
-    +'<td class="tx-desc-cell"'+(t.description?' title="'+esc(t.description)+'"':'')+'>'+(t.description||'—')+'</td>'
-    +'<td><select class="tx-cat-sel" data-id="'+t.id+'" data-field="account" '+lazyAttrs+' onchange="inlineAssignAccount(this)"><option value="'+curAcct+'" selected>'+curAcctLabel+'</option></select></td>'
+    +'<td><select class="tx-cat-sel" data-id="'+esc(t.id)+'" data-field="cat" '+lazyAttrs+' onchange="inlineAssignCat(this)"><option value="'+esc(curCatId)+'" selected>'+esc(curCatName)+'</option></select></td>'
+    +'<td><select class="tx-cat-sel" data-id="'+esc(t.id)+'" data-field="subcat" '+lazyAttrs+' onchange="inlineAssignSubcat(this)"><option value="'+esc(curSub)+'" selected>'+esc(curSub||'—')+'</option></select></td>'
+    +'<td class="tx-desc-cell"'+(t.description?' title="'+esc(t.description)+'"':'')+'>'+esc(t.description||'—')+'</td>'
+    +'<td><select class="tx-cat-sel" data-id="'+esc(t.id)+'" data-field="account" '+lazyAttrs+' onchange="inlineAssignAccount(this)"><option value="'+esc(curAcct)+'" selected>'+esc(curAcctLabel)+'</option></select></td>'
     +'<td class="tx-amt tx-amt--'+(t.type==='income'?'income':'expense')+'">'+amtSign+fmt(t.amount)+'</td>'
-    +'<td>'+(typeof taxTxRowBtn==='function'?taxTxRowBtn(t):'')+'<button class="del-btn" onclick="delTx('+t.id+')">'+ICON('trash')+'</button></td>';
+    +'<td>'+(typeof taxTxRowBtn==='function'?taxTxRowBtn(t):'')+'<button class="del-btn" onclick="delTx('+Number(t.id)+')">'+ICON('trash')+'</button></td>';
   return tr;
 }
 

@@ -167,7 +167,7 @@ function generateNudges() {
     if (bestPace) {
       var daysLeft  = new Date(yr, mo, 0).getDate() - day;
       var pctStr    = Math.round(bestPace.pct * 100);
-      nudges.push({ icon: 'alert-triangle', text: '<strong>' + bestPace.name + '</strong> is at <strong>' + pctStr + '%</strong> of its ' + fmt(bestPace.limit) + ' budget and there are <strong>' + daysLeft + ' days</strong> left this month. Watch your spending here.' });
+      nudges.push({ icon: 'alert-triangle', text: '<strong>' + esc(bestPace.name) + '</strong> is at <strong>' + pctStr + '%</strong> of its ' + fmt(bestPace.limit) + ' budget and there are <strong>' + daysLeft + ' days</strong> left this month. Watch your spending here.' });
     }
   }
 
@@ -190,7 +190,7 @@ function generateNudges() {
       }
     }
     if (overCat) {
-      nudges.push({ icon: 'alert-triangle', text: '<strong>' + overCat.name + '</strong> has gone over budget by <strong>' + fmt(overCat.over) + '</strong> this month. Consider reviewing recent transactions.' });
+      nudges.push({ icon: 'alert-triangle', text: '<strong>' + esc(overCat.name) + '</strong> has gone over budget by <strong>' + fmt(overCat.over) + '</strong> this month. Consider reviewing recent transactions.' });
     }
   }
 
@@ -210,7 +210,7 @@ function generateNudges() {
       }
     }
     if (bestGoal) {
-      nudges.push({ icon: 'target', text: '<strong>' + bestGoal.name + '</strong> is at <strong>' + Math.round(bestGoal.pct*100) + '%</strong>. You need just <strong>' + fmt(bestGoal.need) + '</strong> more to reach your ' + fmt(bestGoal.target) + ' target.' });
+      nudges.push({ icon: 'target', text: '<strong>' + esc(bestGoal.name) + '</strong> is at <strong>' + Math.round(bestGoal.pct*100) + '%</strong>. You need just <strong>' + fmt(bestGoal.need) + '</strong> more to reach your ' + fmt(bestGoal.target) + ' target.' });
     }
   }
 
@@ -228,7 +228,7 @@ function generateNudges() {
     }
     if (soonBill) {
       var dStr = soonBill.daysUntil === 0 ? 'today' : ('in ' + soonBill.daysUntil + ' day' + (soonBill.daysUntil === 1 ? '' : 's'));
-      nudges.push({ icon: 'calendar', text: '<strong>' + soonBill.name + '</strong> is due ' + dStr + ' (' + fmt(soonBill.amount) + ').' });
+      nudges.push({ icon: 'calendar', text: '<strong>' + esc(soonBill.name) + '</strong> is due ' + dStr + ' (' + fmt(soonBill.amount) + ').' });
     }
   }
 
@@ -304,7 +304,7 @@ function generateNudges() {
       if (overCount === 0) {
         nudges.push({ icon: 'trophy', text: '<strong>' + priorMonLabel2 + ':</strong> all budgets stayed on track. Clean sweep — great discipline going into this month!' });
       } else if (topOver) {
-        nudges.push({ icon: 'alert-triangle', text: '<strong>' + priorMonLabel2 + ':</strong> <strong>' + overCount + ' categor' + (overCount===1?'y':'ies') + '</strong> went over budget. <strong>' + topOver.name + '</strong> was the biggest overspend (' + fmt(topOver.amt) + ' over). Watch it this month.' });
+        nudges.push({ icon: 'alert-triangle', text: '<strong>' + priorMonLabel2 + ':</strong> <strong>' + overCount + ' categor' + (overCount===1?'y':'ies') + '</strong> went over budget. <strong>' + esc(topOver.name) + '</strong> was the biggest overspend (' + fmt(topOver.amt) + ' over). Watch it this month.' });
       }
     }
   }
@@ -634,7 +634,7 @@ function renderAcctVisModal() {
     var bal = lm ? ctAudBalanceAt(a.id, lm).value : 0;
     var isHidden = hidden.indexOf(a.id) !== -1;
     return '<label class="acctvis-row">'
-      + '<input type="checkbox" ' + (isHidden ? '' : 'checked') + ' onchange="kdToggleAcctVisible(\'' + a.id + '\')"/>'
+      + '<input type="checkbox" ' + (isHidden ? '' : 'checked') + ' onchange="kdToggleAcctVisible(\'' + jsq(a.id) + '\')"/>'
       + '<span class="acctvis-name">' + kdEsc(nm) + '</span>'
       + '<span class="acctvis-bal">' + fmtWhole(bal) + '</span>'
       + '</label>';

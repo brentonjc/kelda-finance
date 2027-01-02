@@ -618,7 +618,7 @@ function fc2RenderInsights(months) {
     var spike = spikes[0];
     var catName = (function(){
       var c = (typeof LCATS !== 'undefined' ? LCATS : []).find(function(c){ return c.id === spike.cat; });
-      return c ? iconTag(c.icon) + ' ' + c.name : spike.cat;
+      return c ? iconTag(c.icon) + ' ' + esc(c.name) : esc(spike.cat);
     })();
     cards.push({
       icon: 'alert-triangle',
@@ -806,12 +806,12 @@ function fc2RenderAdjs() {
     var editedTag = a.wasEdited ? '<span class="fc2-edited-tag">Edited</span>' : '';
 
     return '<tr>'
-      + '<td>' + (a.description || '—') + '</td>'
+      + '<td>' + esc(a.description || '—') + '</td>'
       + '<td>' + typeBadge + '</td>'
-      + '<td class="fc2-td-muted">' + monthStr + '</td>'
-      + '<td class="fc2-td-muted">' + (a.category || '—') + '</td>'
+      + '<td class="fc2-td-muted">' + esc(monthStr) + '</td>'
+      + '<td class="fc2-td-muted">' + esc(a.category || '—') + '</td>'
       + '<td class="fc2-td-amt ' + amtTone + '">' + (Number(a.amount)>=0?'+':'') + fmt(a.amount) + '</td>'
-      + '<td class="fc2-td-src">' + (a.source || 'Manual') + '</td>'
+      + '<td class="fc2-td-src">' + esc(a.source || 'Manual') + '</td>'
       + '<td class="fc2-td-actions">' + editedTag
       + '<button class="icon-btn" onclick="fc2OpenAdjForm(' + i + ')" title="Edit">' + ICON('pencil') + '</button>'
       + '<button class="del-btn" onclick="fc2DeleteAdj(' + i + ')" title="Delete">' + ICON('trash') + '</button>'

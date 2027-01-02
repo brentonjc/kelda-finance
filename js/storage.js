@@ -115,6 +115,9 @@ function kfCheckStorage(){
   }
 }
 function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+// For text inside a single-quoted JS string in an HTML attribute, e.g. onclick="f('…')".
+// esc() alone isn't enough there: the browser decodes &#39; back to ' before the JS runs.
+function jsq(s){return esc(String(s??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r/g,'\\r').replace(/\n/g,'\\n'));}
 // Every key this app owns: the cff_/kf_/ledger_/kelda_ prefixes (incl. the Investment
 // Property module's kf_ip_*) plus AutoCat's unprefixed learnedMappings. Full Backup and
 // Erase All both work from this, so a new feature's data is covered automatically.

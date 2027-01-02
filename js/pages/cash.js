@@ -284,11 +284,11 @@ function ctRenderAcct(a) {
       }
       rows += '<div class="mo-row">'
         + '<div class="mo-lbl">' + ml + entryDateLbl + '</div>'
-        + '<input class="mo-inp" type="number" step="100" value="' + bal + '"'
-        + ' onchange="ctSaveEntry(\'' + a.id + '\',\'' + m + '\',this.value)"'
+        + '<input class="mo-inp" type="number" step="100" value="' + esc(bal) + '"'
+        + ' onchange="ctSaveEntry(\'' + jsq(a.id) + '\',\'' + jsq(m) + '\',this.value)"'
         + ' inputmode="decimal"/>'
         + '<div class="mo-ch ' + cls + '">' + dt + '</div>'
-        + '<button class="del-btn" onclick="ctDelEntry(\'' + a.id + '\',\'' + m + '\')">' + ICON('trash') + '</button>'
+        + '<button class="del-btn" onclick="ctDelEntry(\'' + jsq(a.id) + '\',\'' + jsq(m) + '\')">' + ICON('trash') + '</button>'
         + '</div>';
     }
   }
@@ -303,30 +303,30 @@ function ctRenderAcct(a) {
 
   // Delete button — only for non-core custom accounts
   var deleteBtn = (!acctObj.isCore && acctObj.id)
-    ? '<button class="ct-acct-del" onclick="ctDeleteAccount(\'' + a.id + '\')" title="Delete account">' + ICON('trash') + '</button>'
+    ? '<button class="ct-acct-del" onclick="ctDeleteAccount(\'' + jsq(a.id) + '\')" title="Delete account">' + ICON('trash') + '</button>'
     : '';
 
-  el.innerHTML = '<div class="acct-hd" style="background:' + a.light + '">'
-    + '<div class="acct-ic" style="background:' + a.color + '">' + iconTag(a.icon) + '</div>'
+  el.innerHTML = '<div class="acct-hd" style="background:' + esc(a.light) + '">'
+    + '<div class="acct-ic" style="background:' + esc(a.color) + '">' + iconTag(a.icon) + '</div>'
     + '<div class="acct-meta">'
-    + '<div class="acct-title" style="color:' + a.color + '">' + label + '</div>'
-    + '<div class="acct-sub" style="color:' + a.color + '">' + subLine + '</div>'
+    + '<div class="acct-title" style="color:' + esc(a.color) + '">' + esc(label) + '</div>'
+    + '<div class="acct-sub" style="color:' + esc(a.color) + '">' + esc(subLine) + '</div>'
     + '</div>'
-    + '<div class="acct-total" style="color:' + a.color + '">' + fmt(latest) + '</div>'
+    + '<div class="acct-total" style="color:' + esc(a.color) + '">' + fmt(latest) + '</div>'
     + deleteBtn
     + '</div>'
     + '<div class="acct-body">' + rows
     + (typeof bsHistoryHtml === 'function' ? bsHistoryHtml(a.id, false) : '')
     + '<div class="add-mo-row">'
     + '<div><label class="lbl lbl--xs">Month</label>'
-    + '<select id="ct-add-m-' + a.id + '">' + ctMonthOpts(nowYM) + '</select></div>'
+    + '<select id="ct-add-m-' + esc(a.id) + '">' + ctMonthOpts(nowYM) + '</select></div>'
     + '<div><label class="lbl lbl--xs">Closing Balance</label>'
-    + '<input type="number" id="ct-add-b-' + a.id + '" placeholder="e.g. 85000" step="100"'
+    + '<input type="number" id="ct-add-b-' + esc(a.id) + '" placeholder="e.g. 85000" step="100"'
     + ' class="ct-add-bal" inputmode="decimal"'
-    + ' onkeydown="if(event.key===\'Enter\')ctAddMonth(\'' + a.id + '\')" /></div>'
+    + ' onkeydown="if(event.key===\'Enter\')ctAddMonth(\'' + jsq(a.id) + '\')" /></div>'
     + '<div><label class="lbl lbl--xs">Date Updated</label>'
-    + '<input type="date" id="ct-add-d-' + a.id + '" value="' + ctTodayISO() + '" class="ct-add-date"/></div>'
-    + '<button class="btn btn-primary btn-sm ct-add-btn" onclick="ctAddMonth(\'' + a.id + '\')">＋ Add</button>'
+    + '<input type="date" id="ct-add-d-' + esc(a.id) + '" value="' + ctTodayISO() + '" class="ct-add-date"/></div>'
+    + '<button class="btn btn-primary btn-sm ct-add-btn" onclick="ctAddMonth(\'' + jsq(a.id) + '\')">＋ Add</button>'
     + '</div>'
     + '</div>';
 }
@@ -345,8 +345,8 @@ function ctRenderSummary(){
   });
   let html='<div class="stat stat-pink"><div class="sl">Combined Total</div><div class="sv">'+fmt(grand)+'</div><div class="ss">All '+CT_ACCTS.length+' accounts</div></div>';
   if(byOwner.shared>0){html+='<div class="stat stat-purple"><div class="sl">Shared</div><div class="sv">'+fmt(byOwner.shared)+'</div><div class="ss">Shared accounts</div></div>';}
-  if(byOwner.brenton>0){html+='<div class="stat stat-rose"><div class="sl">'+getUserName('brenton')+'</div><div class="sv">'+fmt(byOwner.brenton)+'</div><div class="ss">'+getUserName('brenton')+' accounts</div></div>';}
-  if(byOwner.shelley>0){html+='<div class="stat stat-dark"><div class="sl">'+getUserName('shelley')+'</div><div class="sv">'+fmt(byOwner.shelley)+'</div><div class="ss">'+getUserName('shelley')+' accounts</div></div>';}
+  if(byOwner.brenton>0){html+='<div class="stat stat-rose"><div class="sl">'+esc(getUserName('brenton'))+'</div><div class="sv">'+fmt(byOwner.brenton)+'</div><div class="ss">'+esc(getUserName('brenton'))+' accounts</div></div>';}
+  if(byOwner.shelley>0){html+='<div class="stat stat-dark"><div class="sl">'+esc(getUserName('shelley'))+'</div><div class="sv">'+fmt(byOwner.shelley)+'</div><div class="ss">'+esc(getUserName('shelley'))+' accounts</div></div>';}
   el.innerHTML=html;
 }
 
@@ -438,7 +438,7 @@ function ctRenderNet(){
     grandNow+=now;if(prev!==null)grandPrev+=prev;
     const diff=prev!==null?now-prev:null;
     const ds=diff===null?'—':`<span class="ct-diff ${diff>=0?'tone-green':'tone-danger'}">${diff>=0?'+':''}${fmt(diff)}</span>`;
-    rows+='<div class="dr"><div class="dr-k">'+iconTag(a.icon)+' '+ctLabel(a)+carried+'</div><div class="ct-net-r"><div class="dr-v">'+(nowBal.noRate?'—':fmt(now))+'</div><div class="ct-net-diff">'+ds+'</div></div></div>';
+    rows+='<div class="dr"><div class="dr-k">'+iconTag(a.icon)+' '+esc(ctLabel(a))+carried+'</div><div class="ct-net-r"><div class="dr-v">'+(nowBal.noRate?'—':fmt(now))+'</div><div class="ct-net-diff">'+ds+'</div></div></div>';
   });
   const gd=grandNow-grandPrev;
   rows+=`<div class="dr ct-net-total">

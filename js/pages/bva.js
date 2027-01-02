@@ -93,7 +93,7 @@ function renderBVA() {
         var w = r.full ? Math.min(100, r.spent / r.full * 100) : 0;
         var mk = p.current && !r.lumpy && r.full ? Math.min(100, r.toDate / r.full * 100) : null;
         var amt = r.over ? '<span class="c-bad kf-amt">' + bvaMoney(r.spent - r.target) + ' over</span>' : '<span class="kf-amt">' + bvaMoney(r.left) + ' left</span>';
-        return '<button class="c-bar" onclick="bvaOpenCat(\'' + bvaEsc(r.id) + '\')" aria-label="' + bvaEsc(r.name) + ': ' + bvaMoney(r.spent) + ' of ' + bvaMoney(r.full) + '">'
+        return '<button class="c-bar" onclick="bvaOpenCat(\'' + jsq(r.id) + '\')" aria-label="' + bvaEsc(r.name) + ': ' + bvaMoney(r.spent) + ' of ' + bvaMoney(r.full) + '">'
           + '<span class="nm">' + bvaEsc(r.name) + '</span><span class="amt num">' + amt + '</span>'
           + '<span class="tr"><i class="' + (r.over ? 'over' : '') + '" style="width:' + w.toFixed(1) + '%"></i>' + (mk != null ? '<b style="left:' + mk.toFixed(1) + '%"></b>' : '') + '</span>'
           + '<span class="sub num"><span class="kf-amt">' + bvaMoney(r.spent) + '</span> of <span class="kf-amt">' + bvaMoney(r.full) + '</span>' + (r.lumpy ? ' · comes in lumps' : '') + '</span></button>';
@@ -106,7 +106,7 @@ function renderBVA() {
       h += '<button class="c-row" onclick="go(\'transactions\')"><span><span class="t">Not sorted</span><span class="d">' + d.tot.uncategorisedCount + ' transaction' + (d.tot.uncategorisedCount === 1 ? '' : 's') + ' with no category</span></span><span class="r num kf-amt">' + bvaMoney(d.tot.uncategorised) + '</span>' + BVA_CHEV + '</button>';
     }
     h += d.unbudgeted.map(function(r) {
-      return '<button class="c-row" onclick="bvaOpenCat(\'' + bvaEsc(r.id) + '\')"><span><span class="t">' + bvaEsc(r.name) + '</span><span class="d">Set a budget</span></span><span class="r num kf-amt">' + bvaMoney(r.spent) + '</span>' + BVA_CHEV + '</button>';
+      return '<button class="c-row" onclick="bvaOpenCat(\'' + jsq(r.id) + '\')"><span><span class="t">' + bvaEsc(r.name) + '</span><span class="d">Set a budget</span></span><span class="r num kf-amt">' + bvaMoney(r.spent) + '</span>' + BVA_CHEV + '</button>';
     }).join('') + '</div></section>';
   }
   host.innerHTML = h;
@@ -186,8 +186,8 @@ function bvaBudgetForm(id, v, p) {
     + '<div class="c-field"><label for="bva-f-annual">Yearly amount</label><input id="bva-f-annual" type="number" inputmode="decimal" min="0" step="100" value="' + annual + '" placeholder="0"/></div>'
     + '<div class="c-field"><label for="bva-f-from">Applies</label><select id="bva-f-from">' + bvaFromOptions(p).map(function(o) { return '<option value="' + o.v + '">' + bvaEsc(o.l) + '</option>'; }).join('') + '</select></div>'
     + '<label class="c-check"><input type="checkbox" id="bva-f-lumpy"' + (v && v.lumpy ? ' checked' : '') + '/><span>Comes in lumps, such as insurance, travel or school fees. Kelda won’t expect it to track evenly through the year.</span></label>'
-    + '<div class="c-actions"><button class="c-btn pri" onclick="bvaSaveCat(\'' + bvaEsc(id) + '\')">Save budget</button>'
-    + (v && v.annual ? '<button class="c-btn" onclick="bvaRemoveCat(\'' + bvaEsc(id) + '\')">Remove budget</button>' : '') + '</div>';
+    + '<div class="c-actions"><button class="c-btn pri" onclick="bvaSaveCat(\'' + jsq(id) + '\')">Save budget</button>'
+    + (v && v.annual ? '<button class="c-btn" onclick="bvaRemoveCat(\'' + jsq(id) + '\')">Remove budget</button>' : '') + '</div>';
 }
 
 function bvaSaveCat(id) {

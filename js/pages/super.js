@@ -106,15 +106,15 @@ function renderSuperAcctList(pfx) {
     return;
   }
   el.innerHTML = accts.map(function(a) {
-    return '<div class="sp-acct-row" id="super-acct-row-' + pfx + '-' + a.id + '">'
+    return '<div class="sp-acct-row" id="super-acct-row-' + pfx + '-' + esc(a.id) + '">'
       + '<div class="sp-acct-main">'
       + '<div class="sp-acct-fund">' + esc(a.fund||'Unknown Fund') + '</div>'
       + '<div class="sp-acct-type">' + esc(a.type||'Accumulation') + '</div>'
       + '</div>'
       + '<div class="sp-acct-bal">' + fmt(a.balance||0) + '</div>'
       + '<div class="sp-acct-actions">'
-      + '<button class="btn btn-ghost btn-sm" onclick="superEditAcct(\'' + pfx + '\',\'' + a.id + '\')">Edit</button>'
-      + '<button class="del-btn" onclick="superDeleteAcct(\'' + pfx + '\',\'' + a.id + '\')">' + ICON('trash') + '</button>'
+      + '<button class="btn btn-ghost btn-sm" onclick="superEditAcct(\'' + pfx + '\',\'' + jsq(a.id) + '\')">Edit</button>'
+      + '<button class="del-btn" onclick="superDeleteAcct(\'' + pfx + '\',\'' + jsq(a.id) + '\')">' + ICON('trash') + '</button>'
       + '</div>'
       + '</div>';
   }).join('');
@@ -167,14 +167,14 @@ function superEditAcct(pfx, id) {
   if (!rowEl) return;
   var curMo = _nwCurrentMonth ? _nwCurrentMonth() : '';
   rowEl.innerHTML = '<div class="sp-edit">'
-    + '<div class="sp-field"><label class="lbl lbl--sm">Fund Name</label><input type="text" id="super-edit-fund-' + pfx + '-' + id + '" value="' + esc(a.fund||'') + '" class="sp-input-16"/></div>'
-    + '<div class="sp-field sp-field--sm"><label class="lbl lbl--sm">Balance (AUD)</label><input type="number" id="super-edit-bal-' + pfx + '-' + id + '" value="' + (a.balance||0) + '" step="1000" inputmode="decimal"/></div>'
-    + '<div class="sp-field"><label class="lbl lbl--sm">Type</label><select id="super-edit-type-' + pfx + '-' + id + '">'
+    + '<div class="sp-field"><label class="lbl lbl--sm">Fund Name</label><input type="text" id="super-edit-fund-' + pfx + '-' + esc(id) + '" value="' + esc(a.fund||'') + '" class="sp-input-16"/></div>'
+    + '<div class="sp-field sp-field--sm"><label class="lbl lbl--sm">Balance (AUD)</label><input type="number" id="super-edit-bal-' + pfx + '-' + esc(id) + '" value="' + esc(a.balance||0) + '" step="1000" inputmode="decimal"/></div>'
+    + '<div class="sp-field"><label class="lbl lbl--sm">Type</label><select id="super-edit-type-' + pfx + '-' + esc(id) + '">'
     + _SUPER_TYPES.map(function(t){ return '<option value="' + t + '"' + (t===a.type?' selected':'') + '>' + t + '</option>'; }).join('')
     + '</select></div>'
-    + '<div class="sp-field sp-field--sm"><label class="lbl lbl--sm">Balance as of</label><input type="month" id="super-edit-mo-' + pfx + '-' + id + '" value="' + curMo + '"/></div>'
+    + '<div class="sp-field sp-field--sm"><label class="lbl lbl--sm">Balance as of</label><input type="month" id="super-edit-mo-' + pfx + '-' + esc(id) + '" value="' + curMo + '"/></div>'
     + '<div class="sp-edit-actions">'
-    + '<button class="btn btn-primary btn-sm" onclick="superSaveEdit(\'' + pfx + '\',\'' + id + '\')">Save</button>'
+    + '<button class="btn btn-primary btn-sm" onclick="superSaveEdit(\'' + pfx + '\',\'' + jsq(id) + '\')">Save</button>'
     + '<button class="btn btn-ghost btn-sm" onclick="renderSuperAcctList(\'' + pfx + '\')">Cancel</button>'
     + '</div></div>';
 }
@@ -308,11 +308,11 @@ function renderSuperMonthlyGrid() {
         var ml = new Date(m + '-02').toLocaleString('en-AU', { month: 'short', year: 'numeric' });
         rows += '<div class="sp-mo-row">'
           + '<div class="sp-mo-month">' + ml + '</div>'
-          + '<input type="number" step="1000" value="' + bal + '" inputmode="decimal"'
-          + ' onchange="superMonthUpdate(\'' + a.id + '\',\'' + m + '\',this.value)"'
+          + '<input type="number" step="1000" value="' + esc(bal) + '" inputmode="decimal"'
+          + ' onchange="superMonthUpdate(\'' + jsq(a.id) + '\',\'' + jsq(m) + '\',this.value)"'
           + ' class="sp-mo-input"/>'
           + (diffStr ? '<div class="sp-mo-diff ' + diffTone + '">' + diffStr + '</div>' : '<div class="sp-mo-diff-empty"></div>')
-          + '<button onclick="superMonthDel(\'' + a.id + '\',\'' + m + '\')" class="sp-mo-del">' + ICON('trash') + '</button>'
+          + '<button onclick="superMonthDel(\'' + jsq(a.id) + '\',\'' + jsq(m) + '\')" class="sp-mo-del">' + ICON('trash') + '</button>'
           + '</div>';
       });
     }
@@ -322,17 +322,17 @@ function renderSuperMonthlyGrid() {
       + '<div class="sp-mo-dot" style="background:' + item.color + '"></div>'
       + '<div class="sp-mo-main">'
       + '<div class="sp-mo-fund">' + esc(a.fund || 'Unknown Fund') + '</div>'
-      + '<div class="sp-mo-type">' + item.profileLabel + ' · ' + esc(a.type || 'Accumulation') + '</div>'
+      + '<div class="sp-mo-type">' + esc(item.profileLabel) + ' · ' + esc(a.type || 'Accumulation') + '</div>'
       + '</div>'
       + '<div class="sp-mo-cur">Current: <span class="sp-mo-cur-val" style="color:' + item.color + '">' + fmt(parseFloat(a.balance) || 0) + '</span></div>'
       + '</div>'
       + rows
       + '<div class="sp-mo-add">'
       + '<div class="sp-field"><label class="sp-mo-lbl">Month</label>'
-      + '<select id="super-mo-inp-' + a.id + '" class="sp-mo-sel">' + _superMonthlyMonthOpts(curMo) + '</select></div>'
+      + '<select id="super-mo-inp-' + esc(a.id) + '" class="sp-mo-sel">' + _superMonthlyMonthOpts(curMo) + '</select></div>'
       + '<div class="sp-field sp-field--sm"><label class="sp-mo-lbl">Closing Balance (AUD)</label>'
-      + '<input type="number" id="super-mo-bal-' + a.id + '" placeholder="0" step="1000" inputmode="decimal" class="sp-input-16"/></div>'
-      + '<button class="btn btn-primary btn-sm sp-mo-save" onclick="superMonthSave(\'' + a.id + '\')">Save</button>'
+      + '<input type="number" id="super-mo-bal-' + esc(a.id) + '" placeholder="0" step="1000" inputmode="decimal" class="sp-input-16"/></div>'
+      + '<button class="btn btn-primary btn-sm sp-mo-save" onclick="superMonthSave(\'' + jsq(a.id) + '\')">Save</button>'
       + '</div>'
       + '</div>';
   });

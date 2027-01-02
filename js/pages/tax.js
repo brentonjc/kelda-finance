@@ -1301,7 +1301,7 @@ function _taxDetInst(ws) {
 
   // Not _taxIncNum: that shows 0 as blank, and here 0 is a real answer that overrides the credit
   h += '<div class="form-grid"><div><label class="lbl" for="tax-d-instato">Credit in ATO online services ($)</label>' +
-       '<input id="tax-d-instato" type="number" inputmode="decimal" step="0.01" min="0" value="' + (c.entered ? c.ato : '') + '" onchange="taxIncSet(\'instcheck.ato\',this.value)">' +
+       '<input id="tax-d-instato" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(c.entered ? c.ato : '') + '" onchange="taxIncSet(\'instcheck.ato\',this.value)">' +
        '<div class="tax-note">Leave blank until you\'ve checked. Once entered, the return uses this figure.</div></div></div>';
   if (c.entered) {
     if (c.matches) {
