@@ -1,7 +1,7 @@
 // Kelda Finance — Service Worker
 // Network-first strategy: always fetches fresh code, falls back to cache if offline.
 
-const CACHE = 'kelda-finance-v85';
+const CACHE = 'kelda-finance-v86';
 
 const SHELL = [
   './',
@@ -48,6 +48,7 @@ const SHELL = [
   './js/core.js',
   './js/login.js',
   './js/pages/dashboard.js',
+  './js/pages/home.js',
   './js/pages/transactions.js',
   './js/pages/bills.js',
   './js/pages/mortgage.js',
