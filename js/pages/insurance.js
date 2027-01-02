@@ -13,6 +13,13 @@ const INS_META={
   'Other':          {icon:'clipboard-list',color:'#8a8095',bg:'var(--card2)'},
 };
 function insToAnnual(amt,freq){return(amt||0)*({monthly:12,annual:1,quarterly:4,fortnightly:26}[freq]||1);}
+// A policy's document link opens only when it's a web address (http: or https:).
+// Anything else (javascript:, data:, file:, plain text) is shown as text, not a link.
+function insSafeLink(url){
+  var s=String(url==null?'':url).trim();
+  if(!s)return '';
+  try{var u=new URL(s);return (u.protocol==='https:'||u.protocol==='http:')?u.href:'';}catch(e){return '';}
+}
 function daysTilRenewal(ds){if(!ds)return null;return Math.ceil((new Date(ds)-new Date())/(864e5));}
 
 var insEditingId=null;
@@ -181,6 +188,48 @@ function addInsurance(){
 
 function delIns(id){INS=INS.filter(p=>p.id!==id);save(K.ins,INS);renderInsurance();toast('🗑️ Removed');}
 
+// ── Needs analysis inputs: saved as typed, restored on load ──────
+const LI_FIELDS = ['income','years','debts','mortgage','mortshare','education','funeral','assets','existing','exist-tpd','exist-ip','age'];
+// Share of the mortgage each person's cover should clear: half each for two people, all of it for one
+function liDefaultMortShare() {
+  return typeof hasSecondUser === 'function' && !hasSecondUser() ? 100 : 50;
+}
+function liMortShare(pfx) {
+  const raw = String(document.getElementById('li-' + pfx + '-mortshare')?.value ?? '').trim();
+  const v = parseFloat(raw);
+  return raw === '' || isNaN(v) ? liDefaultMortShare() : Math.max(0, Math.min(100, v));
+}
+function liSaveNeeds() {
+  const out = {};
+  ['b','s'].forEach(p => {
+    out[p] = {};
+    // Only what's filled in, so an empty field is still pre-filled from Mortgage and Super
+    LI_FIELDS.forEach(f => { const e = document.getElementById('li-' + p + '-' + f); if (e && String(e.value).trim() !== '') out[p][f] = String(e.value); });
+  });
+  try { save(K.insNeeds, out); } catch(e) {}
+}
+function liNeedsChanged() { liSaveNeeds(); calcLifeNeeds(); }
+// Puts saved inputs back, then fills any never saved from Mortgage and Super as before.
+// The mortgage field holds the whole balance; each person's share of it is its own input.
+function liInitNeeds() {
+  const saved = load(K.insNeeds) || {};
+  ['b','s'].forEach(p => {
+    const v = saved[p] || {};
+    LI_FIELDS.forEach(f => {
+      const e = document.getElementById('li-' + p + '-' + f);
+      if (e && typeof v[f] === 'string') e.value = v[f];
+    });
+    const share = document.getElementById('li-' + p + '-mortshare');
+    if (share) share.placeholder = String(liDefaultMortShare());
+    const sup = (typeof SUPER !== 'undefined' && SUPER && SUPER[p]) || {};
+    const fill = (f, val) => { const e = document.getElementById('li-' + p + '-' + f); if (e && val && !e.value) e.value = val; };
+    fill('mortgage', MORTGAGE && MORTGAGE.balance);
+    fill('assets', sup.balance);
+    fill('income', sup.salary);
+    fill('age', sup.age);
+  });
+}
+
 // ── Shared needs analysis calculation (used by UI + exports) ─────
 function _computeNeedsData(pfx) {
   const pre = 'li-' + pfx + '-';
@@ -189,7 +238,8 @@ function _computeNeedsData(pfx) {
   if (!income) return null;
   const years     = gv('years') || 25;
   const debts     = gv('debts');
-  const mortgage  = gv('mortgage');
+  const mortgageShare = liMortShare(pfx);
+  const mortgage  = gv('mortgage') * mortgageShare / 100;
   const education = gv('education');
   const funeral   = gv('funeral') || 15000;
   const assets    = gv('assets');
@@ -239,7 +289,7 @@ function _computeNeedsData(pfx) {
   const ipGap    = Math.max(0, ipAnnual - (existIP * 12));
 
   return {
-    income, years, debts, mortgage, education, funeral, assets, existing,
+    income, years, debts, mortgage, mortgageShare, education, funeral, assets, existing,
     age, yearsTo65,
     dimeGross, dimeLife,
     incGross, incLife,
@@ -314,7 +364,7 @@ function exportInsuranceCSV(){
 
 function exportInsurancePDF(){
   const total=INS.reduce((s,p)=>s+insToAnnual(p.prem,p.freq),0);
-  const fmtd=n=>n===undefined||n===null?'—':'$'+n.toLocaleString('en-AU',{minimumFractionDigits:0,maximumFractionDigits:0});
+  const fmtd=n=>n===undefined||n===null?'—':esc('$'+n.toLocaleString('en-AU',{minimumFractionDigits:0,maximumFractionDigits:0}));
   const pct=(a,b)=>b>0?Math.min(100,Math.round(a/b*100)):100;
 
   const css=`
@@ -366,7 +416,7 @@ function exportInsurancePDF(){
   // ── Portfolio summary ─────────────────────────────────────────
   html += '<h2>Insurance Portfolio Summary</h2>';
   html += '<div class="summary-grid">';
-  html += `<div class="stat-box"><div class="stat-label">Total Policies</div><div class="stat-value">${INS.length}</div><div class="stat-sub">${[...new Set(INS.map(p=>p.type))].join(', ')||'—'}</div></div>`;
+  html += `<div class="stat-box"><div class="stat-label">Total Policies</div><div class="stat-value">${INS.length}</div><div class="stat-sub">${esc([...new Set(INS.map(p=>p.type))].join(', ')||'—')}</div></div>`;
   html += `<div class="stat-box"><div class="stat-label">Annual Premium</div><div class="stat-value">${fmtd(total)}</div><div class="stat-sub">${fmtd(total/12)} per month</div></div>`;
   const soon=INS.filter(p=>{const d=daysTilRenewal(p.renewal);return d!==null&&d>=0&&d<=60;}).length;
   html += `<div class="stat-box"><div class="stat-label">Renewals ≤ 60 Days</div><div class="stat-value" style="color:${soon?'#d97706':'#059669'}">${soon}</div><div class="stat-sub">${soon?'Action required':'All clear'}</div></div>`;
@@ -380,7 +430,7 @@ function exportInsurancePDF(){
       const fl={monthly:'mo',annual:'yr',quarterly:'qtr',fortnightly:'fn'}[p.freq]||p.freq;
       const cov=p.covered==='brenton'?getUserName('brenton'):p.covered==='shelley'?getUserName('shelley'):'Both';
       const loc=p.location==='inside'?'In Super':'External';
-      html += `<tr><td><strong>${esc(p.name)}</strong></td><td>${esc(p.type)}</td><td>${esc(p.prov||'')}</td><td>${esc(cov)}</td><td>${loc}</td><td class="r">${p.cover?fmtd(p.cover):'—'}</td><td class="r">${fmtd(p.prem)}/${fl}</td><td class="r">${fmtd(insToAnnual(p.prem,p.freq))}</td><td>${p.renewal||'—'}</td><td>${esc(p.notes||'')}</td></tr>`;
+      html += `<tr><td><strong>${esc(p.name)}</strong></td><td>${esc(p.type)}</td><td>${esc(p.prov||'')}</td><td>${esc(cov)}</td><td>${loc}</td><td class="r">${p.cover?fmtd(p.cover):'—'}</td><td class="r">${fmtd(p.prem)}/${esc(fl)}</td><td class="r">${fmtd(insToAnnual(p.prem,p.freq))}</td><td>${esc(p.renewal||'—')}</td><td>${esc(p.notes||'')}</td></tr>`;
     });
     html += '</tbody></table>';
   }
@@ -413,7 +463,7 @@ function exportInsurancePDF(){
       ['Existing Savings / Super', fmtd(n.assets), 'Existing Life Cover in Super', fmtd(n.existing)],
     ];
     inputs.forEach(([k1,v1,k2,v2])=>{
-      html += `<tr><td style="color:#888;width:140px">${k1}</td><td style="font-weight:600">${v1}</td><td style="color:#888;width:140px">${k2}</td><td style="font-weight:600">${v2||'—'}</td></tr>`;
+      html += `<tr><td style="color:#888;width:140px">${k1}</td><td style="font-weight:600">${esc(v1)}</td><td style="color:#888;width:140px">${k2}</td><td style="font-weight:600">${esc(v2||'—')}</td></tr>`;
     });
     html += '</tbody></table>';
 
@@ -457,7 +507,7 @@ function exportInsurancePDF(){
       <summary style="cursor:pointer;color:#888;margin-bottom:6px">DIME Breakdown</summary>
       <table style="font-size:10px"><tbody>
         <tr><td style="color:#888">D — Outstanding Debts</td><td class="r">${fmtd(n.debts)}</td></tr>
-        <tr><td style="color:#888">I — Income × ${n.years} years</td><td class="r">${fmtd(n.income*n.years)}</td></tr>
+        <tr><td style="color:#888">I — Income × ${esc(n.years)} years</td><td class="r">${fmtd(n.income*n.years)}</td></tr>
         <tr><td style="color:#888">M — Mortgage Balance</td><td class="r">${fmtd(n.mortgage)}</td></tr>
         <tr><td style="color:#888">E — Education + Funeral</td><td class="r">${fmtd(n.education+n.funeral)}</td></tr>
         <tr><td style="color:#888">Less: Savings / Super</td><td class="r" style="color:#059669">-${fmtd(n.assets)}</td></tr>
@@ -513,7 +563,7 @@ function renderInsurance(){
   document.getElementById('ins-renewals').innerHTML=upcoming.length
     ?upcoming.map(p=>{const d=daysTilRenewal(p.renewal);const tone=d<0?'tone-danger':d<=30?'tone-amber':'tone-green';const lbl=d<0?Math.abs(d)+'d overdue':d===0?'Today!':d+'d';
       const m=INS_META[p.type]||INS_META['Other'];
-      return`<div class="dr"><div class="dr-k">${iconTag(m.icon)} ${p.name}</div><div class="ins-ren-r"><div class="dr-v ${tone}">${lbl}</div><div class="ins-ren-yr">${fmt(insToAnnual(p.prem,p.freq))}/yr</div></div></div>`;}).join('')
+      return`<div class="dr"><div class="dr-k">${iconTag(m.icon)} ${esc(p.name)}</div><div class="ins-ren-r"><div class="dr-v ${tone}">${lbl}</div><div class="ins-ren-yr">${fmt(insToAnnual(p.prem,p.freq))}/yr</div></div></div>`;}).join('')
     :'<div class="empty empty--compact"><div class="ei">'+ICON('calendar')+'</div><p>No upcoming renewals</p></div>';
 
   // Coverage
@@ -523,7 +573,7 @@ function renderInsurance(){
   // Policy list
   const el=document.getElementById('ins-list');
   const filtered=filter?INS.filter(p=>p.type===filter):INS;
-  if(!filtered.length){el.innerHTML='<div class="empty"><div class="ei">'+ICON('shield-check')+'</div><p>'+(filter?'No '+filter+' policies':' No policies yet')+'</p></div>';return;}
+  if(!filtered.length){el.innerHTML='<div class="empty"><div class="ei">'+ICON('shield-check')+'</div><p>'+(filter?'No '+esc(filter)+' policies':' No policies yet')+'</p></div>';return;}
   el.innerHTML=filtered.map(p=>{
     const m=INS_META[p.type]||INS_META['Other'];
     const d=daysTilRenewal(p.renewal);
@@ -533,27 +583,29 @@ function renderInsurance(){
     const cov=p.covered==='brenton'?getUserName('brenton'):p.covered==='shelley'?getUserName('shelley'):'Both';
     const fl={monthly:'mo',annual:'yr',quarterly:'qtr',fortnightly:'fn'}[p.freq]||p.freq;
     const locBadge=p.location&&p.location!=='outside'?`<span class="ins-tag ins-tag--card3">${ICON('building-bank')} ${p.location==='inside'?'Inside Super':'Outside Super'}</span>`:'';
-    const docBadge=p.doclink?`<span class="ins-tag ins-tag--card2"><a href="${esc(p.doclink)}" target="_blank">${ICON('file-text')} Document</a></span>`:'';
+    const docHref=insSafeLink(p.doclink);
+    const docBadge=docHref?`<span class="ins-tag ins-tag--card2"><a href="${esc(docHref)}" target="_blank" rel="noopener noreferrer">${ICON('file-text')} Document</a></span>`
+      :p.doclink?`<span class="ins-tag ins-tag--card2">${ICON('file-text')} ${esc(p.doclink)}</span>`:'';
     return`<div class="ins-card">
       <div class="ins-icon" style="background:${m.bg};color:${m.color}">${iconTag(m.icon)}</div>
       <div class="ins-body">
-        <div class="ins-name">${p.name}</div>
-        <div class="ins-prov">${p.prov||p.type}</div>
+        <div class="ins-name">${esc(p.name)}</div>
+        <div class="ins-prov">${esc(p.prov||p.type)}</div>
         <div class="ins-tags">
-          <span class="ins-tag" style="background:${m.bg};color:${m.color}">${p.type}</span>
+          <span class="ins-tag" style="background:${m.bg};color:${m.color}">${esc(p.type)}</span>
           <span class="badge ${rbc}">${rlbl} · ${rdate}</span>
-          <span class="ins-tag ins-tag--card2">${ICON('user')} ${cov}</span>
+          <span class="ins-tag ins-tag--card2">${ICON('user')} ${esc(cov)}</span>
           ${locBadge}
           ${docBadge}
-          ${p.notes?`<span class="ins-tag ins-tag--card2">${ICON('notes')} ${p.notes}</span>`:''}
-          ${p.type==='Income Protection'&&p.ipBenefit?`<span class="ins-tag ins-tag--ip">${fmt(p.ipBenefit)}/mo · ${p.ipWait||90}d wait · to ${p.ipPeriod==='age65'?'age 65':p.ipPeriod}</span>`:''}
+          ${p.notes?`<span class="ins-tag ins-tag--card2">${ICON('notes')} ${esc(p.notes)}</span>`:''}
+          ${p.type==='Income Protection'&&p.ipBenefit?`<span class="ins-tag ins-tag--ip">${fmt(p.ipBenefit)}/mo · ${esc(p.ipWait||90)}d wait · to ${p.ipPeriod==='age65'?'age 65':esc(p.ipPeriod)}</span>`:''}
           ${p.type==='TPD'&&p.tpdDef?`<span class="ins-tag ins-tag--tpd">${p.tpdDef==='own'?'Own Occupation':'Any Occupation'} TPD</span>`:''}
         </div>
       </div>
       <div>
-        <div class="ins-amt" style="color:${m.color}">${fmt(p.prem)}<small>/${fl}</small></div>
+        <div class="ins-amt" style="color:${m.color}">${fmt(p.prem)}<small>/${esc(fl)}</small></div>
         <div class="ins-amt-yr">${fmt(insToAnnual(p.prem,p.freq))}/yr</div>
-        <div class="ins-actions"><button class="btn btn-ghost btn-sm" onclick="insShowEditModal(${p.id})">Edit</button><button class="del-btn" onclick="delIns(${p.id})">${ICON('trash')}</button></div>
+        <div class="ins-actions"><button class="btn btn-ghost btn-sm" onclick="insShowEditModal(${Number(p.id)})">Edit</button><button class="del-btn" onclick="delIns(${Number(p.id)})">${ICON('trash')}</button></div>
       </div></div>`;
   }).join('');
 }
@@ -601,7 +653,7 @@ function renderInsCoverage() {
     const tpdCover  = _insCoverForPerson(pfx, 'TPD');
     const ipCover   = _insIPMonthlyForPerson(pfx); // monthly
 
-    html += `<div class="cov-section"><div class="cov-hd">${pName}</div>`;
+    html += `<div class="cov-section"><div class="cov-hd">${esc(pName)}</div>`;
 
     function bar(label, cover, need, isMonthly) {
       if (!need) return '';
@@ -739,8 +791,10 @@ function superNetContrib(salary, d) {
 
 function projectSuper(d){
   const yrs=Math.max(0,(d.retire||67)-(d.age||40));
-  const r=((d.ret||7)-(d.fees||0.8))/100;
-  const infl=(d.inflation||2.5)/100;
+  // Empty fields arrive as 0 (calcSuper's g()), so 0 still means "use the default" here.
+  const SD=(typeof SUPER_DEFAULTS!=='undefined'?SUPER_DEFAULTS:{ret:7.7,fees:0.7,inflation:2.5});
+  const r=((d.ret||SD.ret)-(d.fees||SD.fees))/100;
+  const infl=(d.inflation||SD.inflation)/100;
   let bal=d.balance||0,sal=d.salary||0,cumInfl=1;
   const rows=[{age:d.age,nominal:bal,real:bal}];
   for(let y=1;y<=yrs;y++){
@@ -756,7 +810,7 @@ function calcSuper(){
   const oldB=nwSuperPerson('brenton'),oldS=nwSuperPerson('shelley');
   SUPER.b={balance:g('sb-balance'),age:g('sb-age'),retire:g('sb-retire'),salary:g('sb-salary'),
     sgc:g('sb-sgc'),extra:g('sb-extra'),inflation:g('sb-inflation'),
-    ret:g('sb-return')||7, fees:g('sb-fees')||0.8};
+    ret:g('sb-return')||(typeof SUPER_DEFAULTS!=='undefined'?SUPER_DEFAULTS:{ret:7.7,fees:0.7,inflation:2.5}).ret, fees:g('sb-fees')||(typeof SUPER_DEFAULTS!=='undefined'?SUPER_DEFAULTS:{ret:7.7,fees:0.7,inflation:2.5}).fees};
   SUPER.s={balance:g('ss-balance'),age:g('ss-age'),retire:g('ss-retire'),salary:g('ss-salary'),
     sgc:g('ss-sgc'),extra:g('ss-extra'),ret:g('ss-return'),fees:g('ss-fees'),inflation:g('ss-inflation')};
   save(K.superdata,SUPER);
@@ -774,9 +828,9 @@ function showSuperResults(){
     const sgcAmt=(d.salary||0)*superSgRate(d)/100;
     const methodNote='Standard projection';
     el.innerHTML=`<div class="sp-proj">
-      <div class="sp-proj-age">At age ${d.retire}</div>
+      <div class="sp-proj-age">At age ${esc(d.retire)}</div>
       <div class="sp-proj-val">${fmt(final.nominal)}</div>
-      <div class="sp-proj-sub">Real: ${fmt(final.real)} · Drawdown: ${fmt(final.nominal*.04/12)}/mo</div>
+      <div class="sp-proj-sub">Real: ${fmt(final.real)} · Drawdown: ${fmt(final.real*.04/12)}/mo in today’s dollars</div>
       <div class="sp-proj-note">${methodNote}</div></div>
       <div class="dr"><span class="dr-k">Annual SGC</span><span class="dr-v">${fmt(sgcAmt)}</span></div>
       <div class="dr"><span class="dr-k">Years to retire</span><span class="dr-v">${(d.retire||67)-(d.age||40)} yrs</span></div>`;
@@ -815,14 +869,14 @@ function renderSuperChart(){
   if(!p2){
     document.getElementById('super-combined').innerHTML=`
     <div class="g3">
-      <div class="stat stat-pink"><div class="sl">${getUserName('brenton')} at ${SUPER.b?.retire||67}</div><div class="sv">${fmt(fB)}</div><div class="ss">${fmt(fB*.04/12)}/mo (4% rule)</div></div>
+      <div class="stat stat-pink"><div class="sl">${esc(getUserName('brenton'))} at ${esc(SUPER.b?.retire||67)}</div><div class="sv">${fmt(fB)}</div><div class="ss">${fmt(fB*.04/12)}/mo (4% rule)</div></div>
     </div>`;
     return;
   }
   document.getElementById('super-combined').innerHTML=`
     <div class="g3">
-      <div class="stat stat-pink"><div class="sl">${getUserName('brenton')} at ${SUPER.b?.retire||67}</div><div class="sv">${fmt(fB)}</div></div>
-      <div class="stat stat-dark"><div class="sl">${getUserName('shelley')} at ${SUPER.s?.retire||67}</div><div class="sv">${fmt(fS)}</div></div>
+      <div class="stat stat-pink"><div class="sl">${esc(getUserName('brenton'))} at ${esc(SUPER.b?.retire||67)}</div><div class="sv">${fmt(fB)}</div></div>
+      <div class="stat stat-dark"><div class="sl">${esc(getUserName('shelley'))} at ${esc(SUPER.s?.retire||67)}</div><div class="sv">${fmt(fS)}</div></div>
       <div class="stat stat-purple"><div class="sl">Combined</div><div class="sv">${fmt(combo)}</div><div class="ss">${fmt(combo*.04/12)}/mo (4% rule)</div></div>
     </div>`;
 }
@@ -856,7 +910,7 @@ function calcLifeNeeds() {
     const n = _computeNeedsData(p);
     if (!n) { el.innerHTML = ''; return; }
 
-    const { income, years, debts, mortgage, education, funeral, assets, existing,
+    const { income, years, debts, mortgage, mortgageShare, education, funeral, assets, existing,
             age, yearsTo65,
             dimeGross, dimeLife, incGross, incLife, needsGross, needsLife,
             tpdNeed, tpdGross, ipMonthly, ipAnnual,
@@ -905,7 +959,7 @@ function calcLifeNeeds() {
         + '<div class="li-bd-body">'
         + '<div class="li-dr"><span class="li-dr-k">D — Debts</span><span class="li-dr-v">' + fmt(debts) + '</span></div>'
         + '<div class="li-dr"><span class="li-dr-k">I — Income × ' + years + ' yrs</span><span class="li-dr-v">' + fmt(income * years) + '</span></div>'
-        + '<div class="li-dr"><span class="li-dr-k">M — Mortgage</span><span class="li-dr-v">' + fmt(mortgage) + '</span></div>'
+        + '<div class="li-dr"><span class="li-dr-k">M — Mortgage (' + mortgageShare + '% share)</span><span class="li-dr-v">' + fmt(mortgage) + '</span></div>'
         + '<div class="li-dr"><span class="li-dr-k">E — Education + Funeral</span><span class="li-dr-v">' + fmt(education + funeral) + '</span></div>'
         + '<div class="li-dr"><span class="li-dr-k">Less: Savings / Super</span><span class="li-dr-v tone-green">-' + fmt(assets) + '</span></div>'
         + '<div class="li-dr"><span class="li-dr-k">Less: Existing Cover</span><span class="li-dr-v tone-green">-' + fmt(existing) + '</span></div>'
@@ -1007,7 +1061,7 @@ function renderD293Section() {
   el.innerHTML = people.map(p => {
     if (!p.d?.salary) {
       return '<div class="d293-person"><div class="d293-hd" style="background:' + p.grad + '">'
-        + '<span class="d293-name">' + p.name + '</span></div>'
+        + '<span class="d293-name">' + esc(p.name) + '</span></div>'
         + '<div class="d293-body d293-body--empty">Enter salary in the Superannuation tab to calculate.</div></div>';
     }
 
@@ -1018,7 +1072,7 @@ function renderD293Section() {
     const retire  = p.d.retire  || 67;
     const yrs     = Math.max(0, retire - age);
     const retRate = p.key === 'b' ? ((artLifecycleReturn(age).ret - artLifecycleReturn(age).fees) / 100)
-                                  : ((p.d.ret || 7) - (p.d.fees || 0.8)) / 100;
+                                  : ((p.d.ret || (typeof SUPER_DEFAULTS!=='undefined'?SUPER_DEFAULTS:{ret:7.7,fees:0.7,inflation:2.5}).ret) - (p.d.fees || (typeof SUPER_DEFAULTS!=='undefined'?SUPER_DEFAULTS:{ret:7.7,fees:0.7,inflation:2.5}).fees)) / 100;
     // FV of $d293Tax paid annually = d293Tax * ((1+r)^n - 1) / r
     const annualD293FV = r.d293Tax > 0 && yrs > 0 && retRate > 0
       ? r.d293Tax * (Math.pow(1 + retRate, yrs) - 1) / retRate
@@ -1029,12 +1083,12 @@ function renderD293Section() {
 
     return '<div class="d293-person">'
       + '<div class="d293-hd" style="background:' + p.grad + '">'
-      + '<div><span class="d293-name d293-name--lg">' + p.name + '</span>'
+      + '<div><span class="d293-name d293-name--lg">' + esc(p.name) + '</span>'
       + '<span class="d293-sal">' + fmt(p.d.salary) + '/yr</span></div>'
       + badge + '</div>'
       + '<div class="d293-body">'
       + '<div class="d293-row"><span class="d293-k">Annual Salary</span><span class="d293-v">' + fmt(r.salary) + '</span></div>'
-      + '<div class="d293-row"><span class="d293-k">SGC Contributions (' + superSgRate(p.d) + '%)</span><span class="d293-v">' + fmt(r.sgcAmt) + '</span></div>'
+      + '<div class="d293-row"><span class="d293-k">SGC Contributions (' + esc(superSgRate(p.d)) + '%)</span><span class="d293-v">' + fmt(r.sgcAmt) + '</span></div>'
       + (r.extraConc > 0 ? '<div class="d293-row"><span class="d293-k">Extra Concessional</span><span class="d293-v">' + fmt(r.extraConc) + '</span></div>' : '')
       + '<div class="d293-row"><span class="d293-k">Total Concessional</span><span class="d293-v">' + fmt(r.totalConc) + (r.capHit ? ' <span class="d293-cap">(cap)</span>' : '') + '</span></div>'
       + '<div class="d293-row"><span class="d293-k">Income Test Total</span><span class="d293-v">' + fmt(r.incomeTest) + '</span></div>'

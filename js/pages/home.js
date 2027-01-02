@@ -162,7 +162,7 @@ function hmTileLooks(p, B) {
   if (!list.length) return '<h2>Worth a look</h2><div class="c-panel c-empty">Nothing needs a look for ' + hmEsc(p.label) + '.</div>';
   return '<h2>Worth a look <small>' + list.length + '</small></h2><div class="c-list">' + list.slice(0, 5).map(function(i) {
     return '<div class="hm-look"><button class="c-row" onclick="go(\'' + i.act + '\')"><span><span class="t">' + hmEsc(i.t) + '</span><span class="d">' + hmEsc(i.d) + '</span></span><span></span>' + HM_CHEV + '</button>'
-      + '<button class="hm-x" aria-label="Dismiss: ' + hmEsc(i.t) + '" onclick="hmDismiss(\'' + hmEsc(i.key).replace(/'/g, '&#39;') + '\')">Dismiss</button></div>';
+      + '<button class="hm-x" aria-label="Dismiss: ' + hmEsc(i.t) + '" onclick="hmDismiss(\'' + jsq(i.key) + '\')">Dismiss</button></div>';
   }).join('') + '</div>';
 }
 
@@ -179,7 +179,9 @@ function hmTileBudget(p, B) {
 }
 
 function hmAccounts() {
-  var accts = typeof CT_ACCTS !== 'undefined' ? CT_ACCTS : [];
+  // Closed accounts stay on the Bank accounts page only (Home counts open ones)
+  var all = typeof ACCOUNTS !== 'undefined' && ACCOUNTS ? ACCOUNTS : [];
+  var accts = (typeof CT_ACCTS !== 'undefined' ? CT_ACCTS : []).filter(function(a) { var o = all.find(function(x) { return x.id === a.id; }); return !(o && o.closed); });
   var months = typeof ctAllMonths === 'function' ? ctAllMonths() : [];
   var lm = months[months.length - 1];
   return accts.map(function(a) {
@@ -216,17 +218,20 @@ function hmTileGoals() {
   var goals = typeof GOALS !== 'undefined' ? GOALS : [];
   if (!goals.length || typeof goalCtx !== 'function') return '<h2>Savings goals</h2><div class="c-panel c-empty">No goals yet. <button class="c-link" onclick="go(\'goals\')">Add a goal</button></div>';
   var ctx = goalCtx();
+  // The same rule as the Goals page: where the goal stands against its plan line today.
+  var stOf = function(g) { return typeof goalPlanStatus === 'function' ? goalPlanStatus(g, ctx) : { state: goalStatus(g, ctx), gap: 0 }; };
   var WORD = { achieved: 'Reached', ahead: 'Ahead of plan', 'on-track': 'On track', behind: 'Behind plan', 'no-date': 'No target date' };
   var rows = goals.slice(0, 5).map(function(g) {
-    var cur = goalCurrent(g, ctx), tgt = goalTarget(g), st = goalStatus(g, ctx), need = goalNeeded(g, ctx);
+    var cur = goalCurrent(g, ctx), tgt = goalTarget(g), ps = stOf(g), st = ps.state;
     var pct = tgt ? Math.min(100, cur / tgt * 100) : 0;
     var sub = WORD[st] || '';
-    if (st === 'behind' && need) sub += ' · ' + hmPlain(need.perMonth) + ' a month to finish on time';
+    if (st === 'behind' && ps.gap) sub = 'Behind by ' + hmPlain(-ps.gap);
+    else if (st === 'ahead' && ps.gap) sub = 'Ahead by ' + hmPlain(ps.gap);
     return '<button class="c-row" onclick="go(\'goals\')"><span><span class="t">' + hmEsc(g.name) + '</span><span class="d' + (st === 'behind' ? ' c-warn' : '') + '">' + hmEsc(sub) + '</span>'
       + '<span class="c-bar" style="display:block;margin:6px 0 0;padding:0;cursor:inherit"><span class="tr" style="display:block"><i style="width:' + pct.toFixed(1) + '%"></i></span></span></span>'
       + '<span class="r num">' + hmMoney(cur) + '<small>of ' + hmMoney(tgt) + '</small></span>' + HM_CHEV + '</button>';
   });
-  var onTrack = goals.filter(function(g) { var s = goalStatus(g, ctx); return s === 'achieved' || s === 'ahead' || s === 'on-track'; }).length;
+  var onTrack = goals.filter(function(g) { var s = stOf(g).state; return s === 'achieved' || s === 'ahead' || s === 'on-track'; }).length;
   return '<h2>Savings goals <small>' + onTrack + ' of ' + goals.length + ' on track</small></h2><div class="c-list">' + rows.join('') + '</div>';
 }
 
@@ -277,10 +282,10 @@ function hmEditTools(t, idx, n) {
   var names = { s: 'Small', m: 'Medium', l: 'Large' };
   var name = (HM_TILES.find(function(d) { return d.id === t.id; }) || {}).name || t.id;
   return '<div class="hm-tools" role="group" aria-label="' + hmEsc(name) + '">'
-    + '<button class="c-btn" ' + (idx === 0 ? 'disabled' : '') + ' aria-label="Move ' + hmEsc(name) + ' up" onclick="hmMove(\'' + t.id + '\',-1)">↑</button>'
-    + '<button class="c-btn" ' + (idx === n - 1 ? 'disabled' : '') + ' aria-label="Move ' + hmEsc(name) + ' down" onclick="hmMove(\'' + t.id + '\',1)">↓</button>'
-    + '<div class="c-seg" role="group" aria-label="Size">' + ['s', 'm', 'l'].map(function(s) { return '<button aria-pressed="' + (t.size === s) + '" onclick="hmSize(\'' + t.id + '\',\'' + s + '\')">' + names[s] + '</button>'; }).join('') + '</div>'
-    + '<button class="c-btn" onclick="hmShow(\'' + t.id + '\',false)">Hide</button></div>';
+    + '<button class="c-btn" ' + (idx === 0 ? 'disabled' : '') + ' aria-label="Move ' + hmEsc(name) + ' up" onclick="hmMove(\'' + jsq(t.id) + '\',-1)">↑</button>'
+    + '<button class="c-btn" ' + (idx === n - 1 ? 'disabled' : '') + ' aria-label="Move ' + hmEsc(name) + ' down" onclick="hmMove(\'' + jsq(t.id) + '\',1)">↓</button>'
+    + '<div class="c-seg" role="group" aria-label="Size">' + ['s', 'm', 'l'].map(function(s) { return '<button aria-pressed="' + (t.size === s) + '" onclick="hmSize(\'' + jsq(t.id) + '\',\'' + s + '\')">' + names[s] + '</button>'; }).join('') + '</div>'
+    + '<button class="c-btn" onclick="hmShow(\'' + jsq(t.id) + '\',false)">Hide</button></div>';
 }
 
 // ── Render ─────────────────────────────────────────────────────
@@ -312,7 +317,7 @@ function kdHomeRender() {
   if (hmEditing && hidden.length) {
     h += '<section class="c-sec"><h2>Add a tile</h2><div class="c-list">' + hidden.map(function(t) {
       var name = (HM_TILES.find(function(d) { return d.id === t.id; }) || {}).name;
-      return '<button class="c-row" onclick="hmShow(\'' + t.id + '\',true)"><span class="t">' + hmEsc(name) + '</span><span class="r c-ok">Add</span><span></span></button>';
+      return '<button class="c-row" onclick="hmShow(\'' + jsq(t.id) + '\',true)"><span class="t">' + hmEsc(name) + '</span><span class="r c-ok">Add</span><span></span></button>';
     }).join('') + '</div></section>';
   }
   h += '</div>';

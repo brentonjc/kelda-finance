@@ -98,7 +98,7 @@ function toast(msg,dur=2400,type){
   if (!type) type = 'info';
   const iconKey = TOAST_TYPE_ICON[type] || TOAST_TYPE_ICON.info;
   t.className = 'toast-' + type;
-  t.innerHTML = (typeof ICON === 'function' ? ICON(iconKey, {cls:'toast-ico'}) : '') + '<span>' + text + '</span>';
+  t.innerHTML = (typeof ICON === 'function' ? ICON(iconKey, {cls:'toast-ico'}) : '') + '<span>' + esc(text) + '</span>';
   t.classList.add('show');
   setTimeout(()=>t.classList.remove('show'),dur);
 }
@@ -839,9 +839,9 @@ var _HOW_TO = {
   ]},
   smartrules: { title:'Smart Rules', items:[
     {icon:'bolt', h:'Confirmed Rules', b:'Rules you create or confirm manually. These have the highest priority and are always applied first. Use Exact match for specific merchants, Contains for chains like "Coles" that add location suffixes.'},
-    {icon:'robot', h:'Auto-Learned patterns', b:'Every time you manually categorise a transaction, the app learns that merchant → category mapping. Once a merchant is seen 3+ times it gains high confidence. Promote any learned pattern to a confirmed rule with one click.'},
+    {icon:'robot', h:'Rules learned from you', b:'Every time you change a transaction\'s category, the app saves a rule for that merchant, which shows in the list as a Rule. Patterns learned by earlier versions show as Auto-Learned: confirm one to make it a rule.'},
     {icon:'= vs ◡', h:'Exact vs Contains matching', b:'Exact match: the cleaned merchant name must match precisely (case-insensitive). Contains match: the transaction name only needs to include your keyword — ideal for "Starbucks" matching "Starbucks Sydney CBD".'},
-    {icon:'123', h:'Rule priority order', b:'Transfers are detected first, then your Confirmed Rules, then high-confidence Learned patterns, then the built-in keyword database, then low-confidence learned patterns, and finally an amount signal as a last resort.'}
+    {icon:'123', h:'Rule priority order', b:'Transfers are detected first, then rules (an Exact match, then the longest Contains match), then the built-in keyword database. Anything else stays uncategorised for you to review.'}
   ]},
   equities: { title:'Equities & Holdings', items:[
     {icon:'trending-up', h:'Add a holding', b:'Enter the ticker (ASX code), quantity, cost base ($/share) and purchase date. The app calculates current value using current price data.'},

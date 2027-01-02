@@ -442,6 +442,26 @@ var SEED_LRULES = {
   'nrma bpay':                    { catId:'insurance_utilities',subcat:'Car Insurance',          pattern:'contains', source:'manual', confidence:'HIGH' }
 };
 
+// Built-in rules you've deleted are turned off, not re-added: the list of their keys is
+// saved, and seeding skips them. Before, a deleted built-in rule came back at the next sign-in.
+var RULES_OFF_KEY = 'cff_rules_off';
+function builtInRulesOff() {
+  try { var v = JSON.parse(localStorage.getItem(RULES_OFF_KEY) || '[]'); return Array.isArray(v) ? v : []; }
+  catch(e) { return []; }
+}
+function isBuiltInRule(key) { return Object.prototype.hasOwnProperty.call(SEED_LRULES, key); }
+// Deletes a rule; a built-in one is also added to the saved list so it stays off
+function removeRuleKey(key) {
+  if (isBuiltInRule(key)) {
+    var off = builtInRulesOff();
+    if (off.indexOf(key) === -1) {
+      off.push(key);
+      try { localStorage.setItem(RULES_OFF_KEY, JSON.stringify(off)); } catch(e) {}
+    }
+  }
+  delete LRULES[key];
+}
+
 function seedLRulesFromCSV() {
   var storedVersion = '';
   try { storedVersion = localStorage.getItem('cff_seed_version') || ''; } catch(e) {}
@@ -461,8 +481,11 @@ function seedLRulesFromCSV() {
 
   var added = 0;
   var keys = Object.keys(SEED_LRULES);
+  var off = {};
+  builtInRulesOff().forEach(function(k) { off[k] = true; });
   for (var i = 0; i < keys.length; i++) {
     var key = keys[i];
+    if (off[key] && !LRULES[key]) continue;   // turned off by the user
     // The user's exact rule on a brand stands in for the built-in 'contains' rule (one key, one rule):
     // keep their category, but let it cover the brand's variants ("bunnings (artarmon)") as the seed would.
     var own = LRULES[key];
@@ -1383,6 +1406,8 @@ var AutoCat = (function() {
       for (; idx < end; idx++) {
         var t = txList[idx];
         if (t.userSet || t.correctionSource === 'user') continue;
+        // Transfers stay as they are: a rule on the description mustn't turn one into spending
+        if (typeof kcIsTransferTx === 'function' ? kcIsTransferTx(t) : (t.catId === 'transfers')) continue;
         var raw = t.rawDescription || t.name || '';
         var res = matchFullText(raw);
         if (!res) res = categoriseFullText(t.name, t.description, t.amount, t.type);

@@ -27,11 +27,116 @@
 //  Writing guide: docs/specs/whats-new.md §6.
 // ═══════════════════════════════════════════════════════════════
 
-var APP_VERSION = '2.15.0';
+var APP_VERSION = '2.18.0';
 
 // Newest first. `date` is ISO YYYY-MM-DD. `notes` is a short list
 // of human-readable highlights shown in the Settings history.
 var APP_CHANGELOG = [
+  {
+    version: '2.18.0',
+    date: '2027-01-02',
+    title: 'Calmer Bills, Bank accounts and Goals',
+    headline: 'See what’s due, what you hold and how each goal is going',
+    highlight: true,
+    benefits: [
+      'Bills opens on what’s due in the next 30 days, with bills that may have ended set apart',
+      'Bank accounts shows total cash and each balance with the date it’s from',
+      'Goals shows where each goal should be by now, and says plainly if it’s on track',
+    ],
+    link: { page: 'bills', label: 'See your Bills' },
+    notes: [
+      'Bills: tap a bill for what was paid each year, missed payments and amount changes, or mark it as ended',
+      'Bills: see what bills cost this year against last year, from actual payments',
+      'Bank accounts: tap an account for its 12-month chart, monthly balances and imported statements; accounts can be marked as closed',
+      'Goals: each goal shows a marker for the plan, and Behind, On track or Ahead; goals can have a starting amount',
+      'Bills now work out dates in local time, so weeks and months no longer land a day early in Sydney',
+      'An installed Kelda now opens its saved copy when the site itself is unavailable',
+      'The classic Bills, Bank accounts and Goals pages are still one tap away',
+      'Closed accounts stop counting in Home, net worth and cash totals from the month they close',
+      'Home now judges goals by the same plan line as the Goals page',
+    ],
+  },
+  {
+    version: '2.17.0',
+    date: '2027-01-02',
+    title: 'A calmer Spending page',
+    headline: 'See the year’s spending, then the payments behind it',
+    highlight: true,
+    benefits: [
+      'Spending opens on last year’s total against your budget, with a chart you can tap by month',
+      'A “to sort” prompt shows payments without a category, and search finds any payment',
+      'Year in review shows each category against its budget and the year before',
+    ],
+    link: { page: 'transactions', label: 'See your Spending' },
+    notes: [
+      'Transactions is now called Spending, grouped by month with a total for each month',
+      'Tap a month in the chart to see only that month, or tap “to sort” to see payments without a category',
+      'Year in review compares like for like: a year so far is set against the same months of the year before',
+      'Transfers are listed and labelled, but never counted as spending',
+      'The classic list is still there for bulk edits and re-categorising',
+    ],
+  },
+  {
+    version: '2.16.0',
+    date: '2027-01-02',
+    title: 'Password-protected backups',
+    headline: 'Lock your backup files with a password',
+    highlight: true,
+    benefits: [
+      'Choose a password when you back up, so the file stays private in email or cloud storage',
+      'Restoring asks for the password, and older backups still restore as before',
+      'Kelda never keeps the password, so store it somewhere safe: a forgotten one can’t be recovered',
+    ],
+    link: { page: 'export', label: 'Back up now' },
+    notes: [
+      'Back up now asks whether to protect the file with a password of at least 8 characters, or download it without one',
+      'A protected backup is encrypted on this device (AES-GCM, with a key made from your password), and nothing in the file is readable without it',
+      'The backup password is separate from your PIN, and Kelda can’t recover it',
+    ],
+  },
+  {
+    version: '2.15.2',
+    date: '2027-01-02',
+    title: 'The rest of the figure fixes',
+    headline: 'Figures now agree across every page',
+    highlight: true,
+    benefits: [
+      'Net worth, debts, goals and bank account figures use the right balances, dates and signs',
+      'Imported accounts show their names, and deleting things no longer leaves parts behind',
+      'Borrowing Power splits income by type and person, with this year’s HELP repayment rates',
+    ],
+    notes: [
+      'The classic dashboard pro-rates budgets like the Budget page, and no longer adds debts to total assets',
+      'Net worth shows investments as their own row and the offset account once',
+      'The monthly CSV export leaves out transfers, and imported bank accounts match your accounts by name',
+      'Deleting a transaction removes its transfer pair, and deleted built-in rules stay deleted',
+      'Deleting a subcategory can be undone, and deleting a category removes its rules',
+      'Goals use a 6-month pace and say when a balance is old; editing a past month keeps that month’s date',
+      'Debt labels show icons, payoff dates count the offset, and debt to income uses whole months',
+      'Insurance remembers the needs analysis and lets you set each person’s share of the mortgage',
+      'Top Holdings groups purchases of the same investment',
+      'Super records a history point when you finish editing, and the drawdown is in today’s dollars',
+      'Graphs labels, year comparisons, zero values on Mortgage, Tax for one person and Quick Start ticks are fixed',
+    ],
+  },
+  {
+    version: '2.15.1',
+    date: '2027-01-02',
+    title: 'Safer imports and clearer PIN wording',
+    headline: 'Imported files and backups can no longer change how Kelda behaves',
+    highlight: false,
+    benefits: [
+      'Names and descriptions from bank files and backups always show as plain text',
+      'Insurance document links only open web addresses',
+      'Setup and Settings now say plainly that the PIN locks the screen and doesn’t encrypt your data',
+    ],
+    notes: [
+      'Text from imports, backups and forms is escaped everywhere Kelda shows it, including buttons and the insurance report',
+      'The site now sends a content security policy, so Kelda can only load and send data to its own address',
+      'A policy document link that isn’t a web address shows as text instead of a link',
+      'The PIN wording in setup, sign-in and Settings says what it protects: the screen, not the data itself',
+    ],
+  },
   {
     version: '2.15.0',
     date: '2027-01-02',
