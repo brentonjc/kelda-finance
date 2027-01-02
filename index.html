@@ -1430,7 +1430,7 @@ window.addEventListener('unhandledrejection',function(e){
       <!-- Cash Flow Trend -->
       <div class="card">
         <div class="tile-hd ins-tile-hd ins-tile-hd--tight">
-          <div class="section-label section-label--flush"><i class="ti ti-trending-up"></i> Cash Flow — Last 12 Months</div>
+          <div class="section-label section-label--flush"><i class="ti ti-trending-up"></i> Cash Flow — Last 6 Months</div>
           <a href="#" onclick="go('transactions');return false;" class="tile-link">View transactions →</a>
         </div>
         <div class="db-chart-fill"><canvas id="ins-cashflow-chart"></canvas></div>
@@ -2363,7 +2363,7 @@ window.addEventListener('unhandledrejection',function(e){
 
         <!-- Projection label -->
         <div class="sp-proj-lbl">Projection Settings — balance auto-filled from accounts above when accounts are added</div>
-        <div class="super-ass-row"><label>Current Balance (AUD)</label><input type="number" id="sb-balance" placeholder="185000" step="1000" oninput="calcSuper()" inputmode="decimal"/></div>
+        <div class="super-ass-row"><label>Current Balance (AUD)</label><input type="number" id="sb-balance" placeholder="185000" step="1000" oninput="calcSuper()" onchange="superCommitSingle('brenton')" onblur="superCommitSingle('brenton')" inputmode="decimal"/></div>
         <div class="super-ass-row"><label>Current Age</label><input type="number" id="sb-age" placeholder="40" min="18" max="70" oninput="calcSuper()" inputmode="numeric"/></div>
         <div class="super-ass-row"><label>Retirement Age</label><input type="number" id="sb-retire" placeholder="67" min="50" max="80" oninput="calcSuper()" inputmode="numeric"/></div>
         <div class="super-ass-row"><label>Annual Salary (AUD)</label><input type="number" id="sb-salary" placeholder="120000" step="1000" oninput="calcSuper()" inputmode="decimal"/></div>
@@ -2425,7 +2425,7 @@ window.addEventListener('unhandledrejection',function(e){
 
         <!-- Projection label -->
         <div class="sp-proj-lbl">Projection Settings — balance auto-filled from accounts above when accounts are added</div>
-        <div class="super-ass-row"><label>Current Balance (AUD)</label><input type="number" id="ss-balance" placeholder="120000" step="1000" oninput="calcSuper()" inputmode="decimal"/></div>
+        <div class="super-ass-row"><label>Current Balance (AUD)</label><input type="number" id="ss-balance" placeholder="120000" step="1000" oninput="calcSuper()" onchange="superCommitSingle('shelley')" onblur="superCommitSingle('shelley')" inputmode="decimal"/></div>
         <div class="super-ass-row"><label>Current Age</label><input type="number" id="ss-age" placeholder="38" min="18" max="70" oninput="calcSuper()" inputmode="numeric"/></div>
         <div class="super-ass-row"><label>Retirement Age</label><input type="number" id="ss-retire" placeholder="67" min="50" max="80" oninput="calcSuper()" inputmode="numeric"/></div>
         <div class="super-ass-row"><label>Annual Salary (AUD)</label><input type="number" id="ss-salary" placeholder="95000" step="1000" oninput="calcSuper()" inputmode="decimal"/></div>

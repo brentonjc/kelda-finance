@@ -215,8 +215,20 @@ function _superMonthlySet(acctId, mo, balance) {
   });
 }
 
-// The single balance field, for someone with no accounts listed
+// The single balance field, for someone with no accounts listed. calcSuper runs on every
+// key typed, so this only remembers the balance from before the edit; the history point is
+// written once, when editing finishes (superCommitSingle on change/blur). Before, every key
+// typed wrote a point, so a half-typed balance could be kept.
+var _superPendingOld = {};
 function superRecordSingle(person, oldBalance) {
+  if (_nwSuperAccts(person).length || person in _superPendingOld) return;
+  if (nwSuperPerson(person) === oldBalance) return;
+  _superPendingOld[person] = oldBalance;
+}
+function superCommitSingle(person) {
+  if (!(person in _superPendingOld)) return;
+  var oldBalance = _superPendingOld[person];
+  delete _superPendingOld[person];
   var now = nwSuperPerson(person);
   if (_nwSuperAccts(person).length || now === oldBalance) return;
   _superRecordMonth(person, nwSuperSingleId(person), _nwCurrentMonth(), now, oldBalance);
@@ -348,6 +360,10 @@ var SUPER_SCENARIOS = {
   highgrowth:   { ret: 9.2,  fees: 0.7,  label: 'High Growth' }
 };
 
+// One set of projection defaults: the Growth scenario the page opens on (index.html's
+// Return 7.7 / Fees 0.7 / Inflation 2.5). Before, the page filled 7 / 0.8 when nothing was saved.
+var SUPER_DEFAULTS = { ret: SUPER_SCENARIOS.growth.ret, fees: SUPER_SCENARIOS.growth.fees, inflation: 2.5 };
+
 function superApplyScenario(profile, scenario) {
   if (!scenario || !SUPER_SCENARIOS[scenario]) return;
   var s   = SUPER_SCENARIOS[scenario];
@@ -365,14 +381,16 @@ function renderSuperPage(){
   if(d.b){
     ['balance','age','retire','salary','extra'].forEach(f=>fill('sb-'+f,d.b[f]));
     fill('sb-sgc', superSgRate(d.b));
-    fill('sb-inflation',d.b.inflation);
-    fill('sb-return', d.b.ret !== undefined ? d.b.ret : 7);
-    fill('sb-fees',   d.b.fees !== undefined ? d.b.fees : 0.8);
+    fill('sb-inflation', d.b.inflation !== undefined ? d.b.inflation : SUPER_DEFAULTS.inflation);
+    fill('sb-return', d.b.ret !== undefined ? d.b.ret : SUPER_DEFAULTS.ret);
+    fill('sb-fees',   d.b.fees !== undefined ? d.b.fees : SUPER_DEFAULTS.fees);
   }
   if(d.s){
     ['balance','age','retire','salary','extra'].forEach(f=>fill('ss-'+f,d.s[f]));
     fill('ss-sgc', superSgRate(d.s));
-    fill('ss-return',d.s.ret);fill('ss-fees',d.s.fees);fill('ss-inflation',d.s.inflation);
+    fill('ss-return', d.s.ret !== undefined ? d.s.ret : SUPER_DEFAULTS.ret);
+    fill('ss-fees', d.s.fees !== undefined ? d.s.fees : SUPER_DEFAULTS.fees);
+    fill('ss-inflation', d.s.inflation !== undefined ? d.s.inflation : SUPER_DEFAULTS.inflation);
   }
   // Render multi-account lists, sync totals, then render table
   renderSuperAcctList('b');

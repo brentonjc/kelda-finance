@@ -22,7 +22,7 @@ var bcMounted   = false;
 
 var BC_FIELDS = ['bc_b1_name','bc_b1_emp','bc_b2_name','bc_b2_emp','bc_dependants','bc_location','bc_purpose',
   'bc_b1_salary','bc_b1_overtime','bc_b1_bonus','bc_b2_salary','bc_b2_overtime','bc_b2_bonus',
-  'bc_rental_income','bc_invest_income','bc_gov_income','bc_other_income','bc_hecs',
+  'bc_rental_income','bc_invest_income','bc_gov_income','bc_other_income','bc_hecs','bc_b2_hecs',
   'bc_exp_groceries','bc_exp_utilities','bc_exp_comms','bc_exp_transport','bc_exp_kids_clothing','bc_exp_personal',
   'bc_exp_dining','bc_exp_entertainment','bc_exp_clothing','bc_exp_alcohol','bc_exp_childcare','bc_exp_subs',
   'bc_exp_insurance','bc_exp_school','bc_exp_other',
@@ -73,10 +73,12 @@ function bcEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){re
 // Kelda remembers what each sync wrote; a saved value that differs from that is yours,
 // and is kept. Before, every open overwrote your corrections.
 var bcKept = [];
-function bcSetSynced(field, val) {
+// keepUntracked: a field the sync didn't fill before, so a value already there was typed by you.
+function bcSetSynced(field, val, keepUntracked) {
   var last = bcST._synced || (bcST._synced = {});
   var cur = bcST[field];
-  var edited = cur !== undefined && cur !== null && cur !== '' && last[field] !== undefined && String(cur) !== String(last[field]);
+  var has = cur !== undefined && cur !== null && cur !== '';
+  var edited = has && (last[field] !== undefined ? String(cur) !== String(last[field]) : !!keepUntracked);
   if (edited) { bcKept.push(field); return false; }
   bcST[field] = val; last[field] = val;
   return true;
@@ -100,26 +102,40 @@ function bcSync() {
   // ---- INCOME — last 12 months of income transactions, split by person ----
   var txAll = (typeof TX !== 'undefined' && Array.isArray(TX)) ? TX : [];
   var twelveAgo = bcMonthStart(now, 12);
-  var b1Inc=0, b2Inc=0, rentInc=0;
+  // Each income transaction goes to the field for its type and person. Before, everything
+  // that wasn't the second person's (interest, dividends, bonuses, Centrelink) was counted
+  // as the first person's base salary, unshaded.
+  var inc = { bc_b1_salary:0, bc_b1_overtime:0, bc_b1_bonus:0, bc_b2_salary:0, bc_b2_overtime:0, bc_b2_bonus:0,
+              bc_rental_income:0, bc_invest_income:0, bc_gov_income:0, bc_other_income:0 };
+  var capGains=0;
   txAll.forEach(function(t){
     if(t.type!=='income') return;
     if(bcIsTransfer(t)) return;                        // internal transfers are NOT income
     var ds = String(t.date || '').slice(0, 10);
     if(!(ds >= twelveAgo && ds < thisMonthStart)) return;
     var amt = Math.abs(parseFloat(t.amount)||0);
-    // Rent tagged Investment Property is rental income (lenders shade it), not salary
-    if((t.catId||'')==='investment_property'){ rentInc+=amt; return; }
-    var p = (t.person||'').toLowerCase();
-    if(p==='shelley'||p==='b2'||p==='person2') b2Inc+=amt; else b1Inc+=amt;
+    var f = bcIncomeField(t);
+    if(f==='capital_gains'){ capGains+=amt; return; }
+    inc[f]+=amt;
   });
-  if(b1Inc>0 && bcSetSynced('bc_b1_salary',Math.round(b1Inc))){ imported['bc_b1_salary']={val:Math.round(b1Inc),src:'transactions (12-mo)'}; }
-  if(b2Inc>0 && bcSetSynced('bc_b2_salary',Math.round(b2Inc))){ imported['bc_b2_salary']={val:Math.round(b2Inc),src:'transactions (12-mo)'}; }
+  var incSrc = { bc_b1_salary:1, bc_b2_salary:1, bc_rental_income:1 };   // synced before, and have a source badge
+  Object.keys(inc).forEach(function(field){
+    var v=Math.round(inc[field]);
+    if(v>0 && bcSetSynced(field,v,!incSrc[field]) && incSrc[field]) imported[field]={val:v,src:'transactions (12-mo)'};
+  });
+  var b1Inc=inc.bc_b1_salary+inc.bc_b1_overtime+inc.bc_b1_bonus, b2Inc=inc.bc_b2_salary+inc.bc_b2_overtime+inc.bc_b2_bonus;
   if(b1Inc>0||b2Inc>0){
-    bcImportLog.push({type:'success',msg:'Imported income from transactions: '+bcFmt(b1Inc)+' / '+bcFmt(b2Inc)+' (annual, last 12 months)'});
+    bcImportLog.push({type:'success',msg:'Imported employment income from transactions: '+bcFmt(b1Inc)+' / '+bcFmt(b2Inc)+' (annual, last 12 months)'});
   }
-  if(rentInc>0 && bcSetSynced('bc_rental_income',Math.round(rentInc))){
-    imported['bc_rental_income']={val:Math.round(rentInc),src:'transactions (12-mo)'};
-    bcImportLog.push({type:'success',msg:'Imported rental income: '+bcFmt(rentInc)+' (Investment Property, last 12 months)'});
+  if(inc.bc_rental_income>0){
+    bcImportLog.push({type:'success',msg:'Imported rental income: '+bcFmt(inc.bc_rental_income)+' (Investment Property, last 12 months)'});
+  }
+  var othInc=inc.bc_invest_income+inc.bc_gov_income+inc.bc_other_income;
+  if(othInc>0){
+    bcImportLog.push({type:'success',msg:'Imported other income: '+bcFmt(othInc)+' (interest, dividends, government payments and other, last 12 months)'});
+  }
+  if(capGains>0){
+    bcImportLog.push({type:'info',msg:'Left out '+bcFmt(capGains)+' of capital gains: one-off gains are not regular income for a loan assessment'});
   }
   // Borrower names from the app's profiles
   if(typeof getUserName==='function'){
@@ -258,6 +274,64 @@ function bcSync() {
   bcRestore();
   bcRenderReview();
   bcRenderBadges();
+}
+
+// Which calculator field an income transaction belongs to, by its type and person.
+// Salary, overtime and bonuses are each borrower's own; rent, interest, dividends,
+// government payments and other income are household fields (shaded as the calculator
+// already shades them: overtime, bonus and rent at 80%). Capital gains are left out.
+function bcIncomeField(t){
+  var cid=(t.catId||'').toLowerCase();
+  var sub=(t.subcategory||t.subcat||'').toLowerCase();
+  var text=((t.category||'')+' '+sub+' '+(t.merchant||t.name||t.description||'')).toLowerCase();
+  var p=(t.person||'').toLowerCase();
+  var who=(p==='shelley'||p==='b2'||p==='person2')?'bc_b2_':'bc_b1_';
+  if(cid==='investment_property') return 'bc_rental_income';
+  if(cid==='capital_gains') return 'capital_gains';
+  var loose=(!cid||cid==='other'||cid==='salary');     // the category alone doesn't settle it
+  if(loose && /centrelink|services australia|family tax benefit|child care subsidy|jobseeker|parenting payment|age pension/.test(text)) return 'bc_gov_income';
+  if(cid==='interest') return 'bc_invest_income';
+  if(cid==='bonus'||(cid==='salary'&&(sub.indexOf('commission')!==-1||sub.indexOf('bonus')!==-1))) return who+'bonus';
+  if(cid==='salary') return sub.indexOf('overtime')!==-1 ? who+'overtime' : who+'salary';
+  if((!cid||cid==='other') && /dividend|distribution|interest/.test(text)) return 'bc_invest_income';
+  return 'bc_other_income';
+}
+
+// HELP (HECS) compulsory repayment bands by income year: from 1 July 2025 the repayment is
+// marginal — nothing up to the threshold, then cents per dollar over it — and 10% of the
+// whole repayment income in the top band. Source: ATO, "Study and training loan repayment
+// thresholds and rates", https://www.ato.gov.au/tax-rates-and-codes/study-and-training-support-loans-rates-and-repayment-thresholds
+// (2025–26 and 2026–27 tables, read 2 Jan 2027). Add a row each July.
+var BC_HELP_BANDS = {
+  '2025-26': { nil:67000,  upper:125000, base:8700, top:179285, lowRate:.15, highRate:.17, topRate:.10 },
+  '2026-27': { nil:69528,  upper:129717, base:9028, top:186050, lowRate:.15, highRate:.17, topRate:.10 }
+};
+function bcHelpYear(d){
+  d=d||new Date(); var y=d.getMonth()>=6?d.getFullYear():d.getFullYear()-1;
+  var fy=y+'-'+String((y+1)%100).padStart(2,'0');
+  if(BC_HELP_BANDS[fy]) return fy;
+  var ks=Object.keys(BC_HELP_BANDS).sort();
+  return fy<ks[0]?ks[0]:ks[ks.length-1];
+}
+// One person's yearly HELP repayment on their own repayment income, never more than they owe.
+function bcHelpRepayment(income, balance, fy){
+  income=+income||0; balance=+balance||0;
+  if(balance<=0||income<=0) return 0;
+  var b=BC_HELP_BANDS[fy||bcHelpYear()];
+  var r=0;
+  if(income>b.top) r=income*b.topRate;
+  else if(income>b.upper) r=b.base+(income-b.upper)*b.highRate;
+  else if(income>b.nil) r=(income-b.nil)*b.lowRate;
+  return Math.min(r,balance);
+}
+// Monthly HELP repayments for both borrowers, each on their own employment income
+// (salary, overtime and bonus, before shading). Household income such as rent isn't split by person.
+function bcHelpMonthly(){
+  var i1=bcV('bc_b1_salary')+bcV('bc_b1_overtime')+bcV('bc_b1_bonus');
+  var i2=bcV('bc_b2_salary')+bcV('bc_b2_overtime')+bcV('bc_b2_bonus');
+  var fy=bcHelpYear();
+  var m1=bcHelpRepayment(i1,bcV('bc_hecs'),fy)/12, m2=bcHelpRepayment(i2,bcV('bc_b2_hecs'),fy)/12;
+  return { b1:m1, b2:m2, total:m1+m2, fy:fy };
 }
 
 // True if a transaction is an internal transfer (excluded everywhere in the app).
@@ -421,9 +495,7 @@ function bcGo(step){
 // ══════════════════════════════════════════════════════════════
 function bcCalcIncome(){
   var total=bcV('bc_b1_salary')+bcV('bc_b1_overtime')*.8+bcV('bc_b1_bonus')*.8+bcV('bc_b2_salary')+bcV('bc_b2_overtime')*.8+bcV('bc_b2_bonus')*.8+bcV('bc_rental_income')*.8+bcV('bc_invest_income')+bcV('bc_gov_income')+bcV('bc_other_income');
-  var gross=bcV('bc_b1_salary')+bcV('bc_b2_salary');
-  var hr=0; if(gross>120000)hr=.10;else if(gross>100000)hr=.085;else if(gross>80000)hr=.07;else if(gross>60000)hr=.05;else if(gross>47014)hr=.01;
-  var hm=bcV('bc_hecs')>0?gross*hr/12:0;
+  var hm=bcHelpMonthly().total;
   var el=document.getElementById('bc-income-summary'); if(!el)return;
   el.innerHTML='<div class="bc-sc"><div class="bc-sl">Total Assessed (p.a.)</div><div class="bc-sv bc-green">'+bcFmt(total)+'</div><div class="bc-ss">After shading</div></div>'+
     '<div class="bc-sc"><div class="bc-sl">Monthly Gross</div><div class="bc-sv">'+bcFmt(total/12)+'</div></div>'+
@@ -599,9 +671,7 @@ function bcWa(v){ if(v<=120000)return v*.019; if(v<=150000)return 2280+(v-120000
 // ══════════════════════════════════════════════════════════════
 function bcGetCapacity(){
   var totalInc=bcV('bc_b1_salary')+bcV('bc_b1_overtime')*.8+bcV('bc_b1_bonus')*.8+bcV('bc_b2_salary')+bcV('bc_b2_overtime')*.8+bcV('bc_b2_bonus')*.8+bcV('bc_rental_income')*.8+bcV('bc_invest_income')+bcV('bc_gov_income')+bcV('bc_other_income');
-  var gross=bcV('bc_b1_salary')+bcV('bc_b2_salary');
-  var hr=0; if(gross>120000)hr=.10;else if(gross>100000)hr=.085;else if(gross>80000)hr=.07;else if(gross>60000)hr=.05;else if(gross>47014)hr=.01;
-  var hm=bcV('bc_hecs')>0?gross*hr/12:0;
+  var hm=bcHelpMonthly().total;
   var mthInc=totalInc/12;
   var bm=bcGetHEM();
   var declB=bcV('bc_exp_groceries')+bcV('bc_exp_utilities')+bcV('bc_exp_comms')+bcV('bc_exp_transport')+bcV('bc_exp_kids_clothing')+bcV('bc_exp_personal');
@@ -669,7 +739,7 @@ function bcGenerateReport(){
   var importSummary='';
   if(bcImportLog.length){
     importSummary='<div class="bc-report-src"><strong class="bc-green">Data sourced live from your app</strong> · '+
-      bcImportLog.filter(function(l){return l.type==='success';}).length+' data sets synced. All figures reviewed and confirmed.</div>';
+      bcImportLog.filter(function(l){return l.type==='success';}).length+' data sets synced. Check each figure before relying on this report.</div>';
   }
 
   var html=
@@ -717,6 +787,8 @@ function bcGenerateReport(){
         (bcV('bc_b1_overtime')>0?'<tr><td>B1 Overtime</td><td class="bc-mono bc-r">'+bcFmt(bcV('bc_b1_overtime'))+'</td><td class="bc-mono bc-r">'+bcFmt(bcV('bc_b1_overtime')*.8)+' <span class="bc-muted">(80%)</span></td></tr>':'')+
         (bcV('bc_b1_bonus')>0?'<tr><td>B1 Bonus</td><td class="bc-mono bc-r">'+bcFmt(bcV('bc_b1_bonus'))+'</td><td class="bc-mono bc-r">'+bcFmt(bcV('bc_b1_bonus')*.8)+' <span class="bc-muted">(80%)</span></td></tr>':'')+
         (bcV('bc_b2_salary')>0?'<tr><td>B2 Base Salary</td><td class="bc-mono bc-r">'+bcFmt(bcV('bc_b2_salary'))+'</td><td class="bc-mono bc-green bc-r">'+bcFmt(bcV('bc_b2_salary'))+'</td></tr>':'')+
+        (bcV('bc_b2_overtime')>0?'<tr><td>B2 Overtime</td><td class="bc-mono bc-r">'+bcFmt(bcV('bc_b2_overtime'))+'</td><td class="bc-mono bc-r">'+bcFmt(bcV('bc_b2_overtime')*.8)+' <span class="bc-muted">(80%)</span></td></tr>':'')+
+        (bcV('bc_b2_bonus')>0?'<tr><td>B2 Bonus</td><td class="bc-mono bc-r">'+bcFmt(bcV('bc_b2_bonus'))+'</td><td class="bc-mono bc-r">'+bcFmt(bcV('bc_b2_bonus')*.8)+' <span class="bc-muted">(80%)</span></td></tr>':'')+
         (bcV('bc_rental_income')>0?'<tr><td>Rental Income</td><td class="bc-mono bc-r">'+bcFmt(bcV('bc_rental_income'))+'</td><td class="bc-mono bc-r">'+bcFmt(bcV('bc_rental_income')*.8)+' <span class="bc-muted">(80%)</span></td></tr>':'')+
         (bcV('bc_invest_income')+bcV('bc_gov_income')+bcV('bc_other_income')>0?'<tr><td>Other Income</td><td class="bc-mono bc-r">'+bcFmt(bcV('bc_invest_income')+bcV('bc_gov_income')+bcV('bc_other_income'))+'</td><td class="bc-mono bc-r">'+bcFmt(bcV('bc_invest_income')+bcV('bc_gov_income')+bcV('bc_other_income'))+'</td></tr>':'')+
         '<tr class="bc-tr"><td><strong>Total Assessed (p.a.)</strong></td><td></td><td class="bc-mono bc-green bc-r"><strong>'+bcFmt(r.totalInc)+'</strong></td></tr>'+
@@ -776,7 +848,7 @@ function bcGenerateReport(){
 
     '<div class="bc-card bc-disclaimer">'+
       '<div class="bc-disc-title">⚠️ Important Disclaimer</div>'+
-      '<div class="bc-disc-body">This report is a general estimate only and does not constitute financial advice. Income, expenses and asset figures are sourced from your app data and reviewed by you. '+
+      '<div class="bc-disc-body">This report is a general estimate only and does not constitute financial advice. Income, expenses and asset figures are sourced from your app data and any changes you made; check them before relying on this report. '+
       'Borrowing capacity uses the APRA 3% serviceability buffer and HEM benchmarks. Actual capacity varies by lender. Stamp duty and LMI figures are indicative only. '+
       '<strong>Speak with a licensed mortgage broker or financial adviser before making property decisions. Prepared: '+dateStr+'</strong></div></div>';
 
@@ -809,7 +881,9 @@ function bcExportCSV(){
     ['',''],
     ['INCOME (annual assessed)',''],
     ['B1 Base Salary', bcV('bc_b1_salary')],
+    ['B1 Overtime & Bonus (gross)', bcV('bc_b1_overtime')+bcV('bc_b1_bonus')],
     ['B2 Base Salary', bcV('bc_b2_salary')],
+    ['B2 Overtime & Bonus (gross)', bcV('bc_b2_overtime')+bcV('bc_b2_bonus')],
     ['Rental Income (gross)', bcV('bc_rental_income')],
     ['Other Income', bcV('bc_invest_income')+bcV('bc_gov_income')+bcV('bc_other_income')],
     ['Total Assessed Income', Math.round(r.totalInc)],
@@ -833,7 +907,7 @@ function bcExportCSV(){
     ['NET WORTH',''],
     ['Total Assets', Math.round(r.totalAssets)],['Total Liabilities', Math.round(r.totalLiabs)],['Net Worth', Math.round(r.netWorth)],
     ['',''],
-    ['Estimate only. Not financial advice. Synced from your app data and reviewed by you.','']
+    ['Estimate only. Not financial advice. Synced from your app data; check each figure.','']
   ];
   var csv=rows.map(function(row){ return row.map(q).join(','); }).join('\n');
   var blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
@@ -894,7 +968,8 @@ function bcMarkup(){
       '<div class="bc-field"><label>Dividends / Investments (p.a.)</label><div class="bc-pfx"><span>$</span><input type="number" id="bc_invest_income" class="bc-mono" placeholder="0" min="0" oninput="bcSave();bcCalcIncome()"></div></div>'+
       '<div class="bc-field"><label>Government Payments (p.a.)</label><div class="bc-pfx"><span>$</span><input type="number" id="bc_gov_income" class="bc-mono" placeholder="0" min="0" oninput="bcSave();bcCalcIncome()"></div><div class="bc-helper">FTB, Centrelink etc.</div></div>'+
       '<div class="bc-field"><label>Other Income (p.a.)</label><div class="bc-pfx"><span>$</span><input type="number" id="bc_other_income" class="bc-mono" placeholder="0" min="0" oninput="bcSave();bcCalcIncome()"></div></div>'+
-      '<div class="bc-field"><label>HECS-HELP Balance</label><div class="bc-pfx"><span>$</span><input type="number" id="bc_hecs" class="bc-mono" placeholder="0" min="0" oninput="bcSave();bcCalcIncome()"></div><div class="bc-helper">Monthly repayment deducted from capacity</div></div>'+
+      '<div class="bc-field"><label>HECS-HELP Balance — Borrower 1</label><div class="bc-pfx"><span>$</span><input type="number" id="bc_hecs" class="bc-mono" placeholder="0" min="0" oninput="bcSave();bcCalcIncome()"></div><div class="bc-helper">Repayment on Borrower 1\'s own income, deducted from capacity</div></div>'+
+      '<div class="bc-field"><label>HECS-HELP Balance — Borrower 2</label><div class="bc-pfx"><span>$</span><input type="number" id="bc_b2_hecs" class="bc-mono" placeholder="0" min="0" oninput="bcSave();bcCalcIncome()"></div><div class="bc-helper">Repayment on Borrower 2\'s own income, deducted from capacity</div></div>'+
     '</div><div class="bc-divider"></div><div class="bc-g4" id="bc-income-summary"></div></div>'+
     '<div class="bc-card"><div class="bc-card-title"><i class="ti ti-user"></i> Borrower Details</div><div class="bc-g2">'+
       '<div class="bc-field"><label>Borrower 1 Name</label><input type="text" id="bc_b1_name" placeholder="e.g. Alex Smith" oninput="bcSave()"></div>'+
