@@ -27,11 +27,33 @@
 //  Writing guide: docs/specs/whats-new.md §6.
 // ═══════════════════════════════════════════════════════════════
 
-var APP_VERSION = '2.17.0';
+var APP_VERSION = '2.18.0';
 
 // Newest first. `date` is ISO YYYY-MM-DD. `notes` is a short list
 // of human-readable highlights shown in the Settings history.
 var APP_CHANGELOG = [
+  {
+    version: '2.18.0',
+    date: '2027-01-02',
+    title: 'Calmer Bills, Bank accounts and Goals',
+    headline: 'See what’s due, what you hold and how each goal is going',
+    highlight: true,
+    benefits: [
+      'Bills opens on what’s due in the next 30 days, with bills that may have ended set apart',
+      'Bank accounts shows total cash and each balance with the date it’s from',
+      'Goals shows where each goal should be by now, and says plainly if it’s on track',
+    ],
+    link: { page: 'bills', label: 'See your Bills' },
+    notes: [
+      'Bills: tap a bill for what was paid each year, missed payments and amount changes, or mark it as ended',
+      'Bills: see what bills cost this year against last year, from actual payments',
+      'Bank accounts: tap an account for its 12-month chart, monthly balances and imported statements; accounts can be marked as closed',
+      'Goals: each goal shows a marker for the plan, and Behind, On track or Ahead; goals can have a starting amount',
+      'Bills now work out dates in local time, so weeks and months no longer land a day early in Sydney',
+      'An installed Kelda now opens its saved copy when the site itself is unavailable',
+      'The classic Bills, Bank accounts and Goals pages are still one tap away',
+    ],
+  },
   {
     version: '2.17.0',
     date: '2027-01-02',
