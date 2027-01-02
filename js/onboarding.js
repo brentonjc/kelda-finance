@@ -15,13 +15,25 @@
 var OB_STEPS = ['welcome', 'you', 'pin', 'import'];
 var OB_PIN_LEN = 4;
 var OB_FIRST_ACCOUNT = 'Everyday account';
+
+// One-tap account types on the import step. acctType values match the Bank accounts
+// page's own list (cash.js ctAddAccount), so card signs, savings and offset rules apply.
+// A home loan isn't here: loans live on Mortgage and Debts, not in Bank accounts.
+var OB_ACCT_TYPES = [
+  { type: 'Everyday', label: 'Everyday', name: 'Everyday account', icon: 'building-bank' },
+  { type: 'Savings', label: 'Savings', name: 'Savings account', icon: 'coin' },
+  { type: 'Credit Card', label: 'Credit card', name: 'Credit card', icon: 'credit-card' },
+  { type: 'Offset', label: 'Offset', name: 'Offset account', icon: 'home' },
+  { type: 'Other', label: 'Other', name: 'Other account', icon: 'wallet' },
+];
+function obTypeInfo(type) { return OB_ACCT_TYPES.filter(function(t) { return t.type === type; })[0] || OB_ACCT_TYPES[0]; }
 var OB_SETUP_KEY = 'cff_home_setup';   // Home's setup card; read by js/pages/home.js
 // The four accounts data.js makes when there are none. A new device has only these.
 var OB_DEFAULT_ACCOUNTS = { offset: 'Offset Account', home: 'Joint Transaction', sav1: 'Savings Account 1', sav2: 'Savings Account 2' };
 
 function obFresh() {
   return { step: 'welcome', name: '', partner: false, partnerName: '', pinBuf: '', pinFirst: '',
-    relaunch: false, freshAccounts: false, accountsWritten: false, saving: false };
+    relaunch: false, freshAccounts: false, accountsWritten: false, saving: false, acctType: 'Everyday', nameTouched: false };
 }
 var ob = obFresh();
 
@@ -286,12 +298,29 @@ function obRenderImport() {
     if (cur && sel.querySelector('option[value="' + cur.replace(/"/g, '') + '"]')) sel.value = cur;
   }
   if (name && !name.value) name.value = namesOnly ? (obAccounts()[0].name || OB_FIRST_ACCOUNT) : OB_FIRST_ACCOUNT;
+  if (name && !name._obWired && name.addEventListener) { name._obWired = true; name.addEventListener('input', function() { ob.nameTouched = true; }); }
+  var chips = obEl('ob-types');
+  if (chips) chips.innerHTML = OB_ACCT_TYPES.map(function(t) {
+    var on = t.type === ob.acctType;
+    return '<button type="button" role="radio" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '" onclick="obPickType(\'' + obEsc(t.type).replace(/'/g, '') + '\')">' + obEsc(t.label) + '</button>';
+  }).join('');
   var lbl = obEl('ob-newacct-lbl');
   if (lbl) lbl.textContent = namesOnly ? 'Which account is this file from?' : 'Name the new account';
   if (nameWrap) nameWrap.hidden = !(namesOnly || (sel && sel.value === '__new'));
   var e = obEl('ob-import-err'); if (e) e.textContent = '';
 }
 function obAcctChanged() { obRenderImport(); }
+// Picking a type fills in a matching name, unless the person has typed their own.
+function obPickType(type) {
+  var t = obTypeInfo(type);
+  ob.acctType = t.type;
+  var name = obEl('ob-newacct');
+  var known = OB_ACCT_TYPES.some(function(x) { return name && name.value === x.name; });
+  if (name && (!ob.nameTouched || !name.value || known)) { name.value = t.name; ob.nameTouched = false; }
+  obRenderImport();
+  var btn = document.querySelector && document.querySelector('#ob-types [aria-checked="true"]');
+  if (btn && btn.focus) btn.focus();
+}
 
 // The account the file goes to: the one picked, the renamed first account, or a new one.
 // Returns its ACCOUNTS id, or '' with a message on screen.
@@ -306,6 +335,7 @@ function obImportAccount() {
   var list = typeof ACCOUNTS !== 'undefined' && ACCOUNTS ? ACCOUNTS : [];
   if (pick === '__name') {
     list[0].name = nm;
+    list[0].acctType = ob.acctType; list[0].icon = obTypeInfo(ob.acctType).icon;
     var uc = obJSON('cff_userconfig', {}) || {}; uc.acct_offset = nm; obSet('cff_userconfig', JSON.stringify(uc));
     try { if (typeof USER_CONFIG !== 'undefined') USER_CONFIG.acct_offset = nm; } catch (e) {}
   } else {
@@ -313,7 +343,7 @@ function obImportAccount() {
     if (same) return same.id;
     if (list.length >= 8) return err('Kelda holds up to 8 accounts. Pick one of yours instead.');
     var id = 'acct_' + Date.now().toString(36);
-    list.push({ id: id, name: nm, icon: 'building-bank', currency: 'AUD', location: 'Australia', color: '#818CF8', isCore: false });
+    list.push({ id: id, name: nm, icon: obTypeInfo(ob.acctType).icon, currency: 'AUD', acctType: ob.acctType, location: 'Australia', color: '#818CF8', isCore: false });
     pick = id;
   }
   try { if (typeof save === 'function' && typeof K !== 'undefined') save(K.accounts, list); else obSet('cff_accounts', JSON.stringify(list)); } catch (e) {}

@@ -212,6 +212,8 @@ window.addEventListener('unhandledrejection',function(e){
         <select id="ob-acct" onchange="obAcctChanged()"></select>
       </div>
       <div class="c-field" id="ob-newacct-wrap" hidden>
+        <span class="ob-type-lbl" id="ob-type-lbl">What kind of account is it?</span>
+        <div class="ob-chips" id="ob-types" role="radiogroup" aria-labelledby="ob-type-lbl"></div>
         <label for="ob-newacct" id="ob-newacct-lbl">Name the new account</label>
         <input id="ob-newacct" type="text" maxlength="30" autocomplete="off"/>
       </div>

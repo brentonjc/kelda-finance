@@ -41,6 +41,7 @@ var APP_CHANGELOG = [
     benefits: [
       'New people choose a name, a PIN and their first bank file, then land on a Home with figures',
       'Setting the PIN signs you in, with no second PIN entry',
+      'Tap the kind of account (everyday, savings, credit card or offset) instead of typing it',
       'A short setup card on Home points to importing, sorting and a yearly budget',
     ],
     notes: [

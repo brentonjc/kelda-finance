@@ -279,6 +279,52 @@ test('with accounts already there, the file can go to a new account', async () =
   assert.equal(preset.account, accts[1].id);
 });
 
+test('the import step offers one-tap account types, Everyday picked first', async () => {
+  const a = loadOnboarding();
+  await finishAs(a);
+  const chips = a.els['ob-types'].innerHTML;
+  for (const l of ['Everyday', 'Savings', 'Credit card', 'Offset', 'Other']) assert.match(chips, new RegExp('>' + l + '<'));
+  assert.match(chips, /aria-checked="true"[^>]*>Everyday</);
+});
+
+test('picking a type fills a matching name and saves the type on the account', async () => {
+  const a = loadOnboarding();
+  await finishAs(a);
+  a.obPickType('Credit Card');
+  assert.equal(a.els['ob-newacct'].value, 'Credit card');
+  assert.match(a.els['ob-types'].innerHTML, /aria-checked="true"[^>]*>Credit card</);
+  a.csvPreset = () => {}; a.csvProcess = () => {};
+  a.obImportFile({ target: { files: [{ name: 's.csv' }] } });
+  const acct = JSON.parse(a.store.cff_accounts)[0];
+  assert.equal(acct.name, 'Credit card');
+  assert.equal(acct.acctType, 'Credit Card');
+  assert.equal(acct.icon, 'credit-card');
+});
+
+test('a name the person typed is kept when they change the type', async () => {
+  const a = loadOnboarding();
+  await finishAs(a);
+  a.els['ob-newacct'].value = 'ING Orange';
+  a.$('ob.nameTouched = true');
+  a.obPickType('Savings');
+  assert.equal(a.els['ob-newacct'].value, 'ING Orange');
+  a.csvPreset = () => {}; a.csvProcess = () => {};
+  a.obImportFile({ target: { files: [{ name: 's.csv' }] } });
+  assert.equal(JSON.parse(a.store.cff_accounts)[0].acctType, 'Savings');
+});
+
+test('a new account beside existing ones gets the picked type', async () => {
+  const a = loadOnboarding({ cff_accounts: JSON.stringify([{ id: 'acct_a', name: 'Card', isCore: false }]) });
+  await finishAs(a);
+  a.els['ob-acct'].value = '__new'; a.obAcctChanged();
+  a.obPickType('Offset');
+  a.csvPreset = () => {}; a.csvProcess = () => {};
+  a.obImportFile({ target: { files: [{ name: 'a.pdf' }] } });
+  const accts = JSON.parse(a.store.cff_accounts);
+  assert.equal(accts[1].name, 'Offset account');
+  assert.equal(accts[1].acctType, 'Offset');
+});
+
 test('“I’ll do this later” goes to Home', async () => {
   const a = loadOnboarding();
   await finishAs(a);

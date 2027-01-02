@@ -251,3 +251,10 @@ dialog.c-sheet::backdrop{background:rgba(0,0,0,.35)}
 .hm-setup .hm-act{color:var(--c-accent);font-weight:600}
 .hm-setup .hm-tick{color:var(--c-ok);font-weight:700}
 .hm-setup-x{padding:0;margin-top:6px}
+
+/* onboarding: one-tap account types */
+.ob-type-lbl{font-size:14px;color:var(--muted)}
+.ob-chips{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 10px}
+.ob-chips button{all:unset;box-sizing:border-box;min-height:40px;padding:0 16px;border-radius:999px;background:var(--card);box-shadow:inset 0 0 0 1px var(--border);font-size:15px;color:var(--text);cursor:pointer;display:inline-flex;align-items:center}
+.ob-chips button[aria-checked=true]{background:var(--text);color:var(--bg);box-shadow:none;font-weight:600}
+.ob-chips button:focus-visible{outline:3px solid color-mix(in srgb,var(--c-accent,var(--text)) 55%,transparent);outline-offset:2px}
