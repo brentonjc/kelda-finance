@@ -41,11 +41,11 @@ var APP_CHANGELOG = [
     benefits: [
       'New people choose a name, a PIN and their first bank file, then land on a Home with figures',
       'Setting the PIN signs you in, with no second PIN entry',
-      'Tap the kind of account (everyday, savings, credit card or offset) instead of typing it',
       'A short setup card on Home points to importing, sorting and a yearly budget',
     ],
     notes: [
       'The welcome screen shows an illustration of Kelda’s Home',
+      'On the first import, tap the kind of account instead of typing it',
       'The plan picker, account naming, mortgage and asset questions and the recap screen are gone from setup',
       'The “Welcome back” screen after each sign-in is gone; a backup reminder now appears on Home instead',
       'Quick Start no longer opens by itself, and is still in the menu',
