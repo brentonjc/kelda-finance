@@ -391,6 +391,7 @@ function deleteCategory(id) {
   TX.forEach(t => { if (t.catId === id) { t.catId = 'other'; t.category = 'Other'; } });
   save(K.tx, TX);
   if (LBUDGETS[id]) { delete LBUDGETS[id]; save(K.lbudgets, LBUDGETS); }
+  if (typeof kcBudgets === 'function') { var _b = kcBudgets(); if (_b[id]) { delete _b[id]; save(K.budgetsV2, _b); } }
   renderCategories(); renderTx(); renderBVA(); toast('🗑️ Category deleted');
 }
 

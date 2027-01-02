@@ -450,8 +450,10 @@ function updateNotifDot(){
 // ══════════════════════════════════════════════════════════════
 // HELPERS
 // ══════════════════════════════════════════════════════════════
-function isTransfer(t){return TRANSFERS.some(tr=>tr.txIdA===t.id||tr.txIdB===t.id||tr.debitTxId===t.id||tr.creditTxId===t.id);}
-function isTransferTx(txId){return TRANSFERS.some(function(p){return p.debitTxId===txId||p.creditTxId===txId||p.txIdA===txId||p.txIdB===txId;});}
+// In a confirmed transfer pair. Uses core.js's set of paired ids when it's loaded,
+// rather than scanning every pair for each transaction.
+function isTransfer(t){if(typeof kcPairedIds==='function')return !!t&&kcPairedIds().has(String(t.id));return TRANSFERS.some(tr=>tr.txIdA===t.id||tr.txIdB===t.id||tr.debitTxId===t.id||tr.creditTxId===t.id);}
+function isTransferTx(txId){if(typeof kcPairedIds==='function')return kcPairedIds().has(String(txId));return TRANSFERS.some(function(p){return p.debitTxId===txId||p.creditTxId===txId||p.txIdA===txId||p.txIdB===txId;});}
 function showUndoToast(message,durationMs,onUndo){
   var existing=document.getElementById('undo-toast');
   if(existing)existing.remove();
@@ -473,7 +475,9 @@ function showUndoToast(message,durationMs,onUndo){
   return timer;
 }
 function activeTX(){
-  const base=TX.filter(t=>!isTransfer(t));
+  // Transfers are left out of every total: paired ones, and anything in the Transfers
+  // category (core.js). Before, a transfer that was never paired counted as spending.
+  const base=TX.filter(t=>!(typeof kcIsTransferTx==='function'?kcIsTransferTx(t):isTransfer(t)));
   // Joint view shows all transactions from both profiles
   if(activeProfile==='joint')return base;
   return base.filter(t=>!t.person||t.person===activeProfile||t.person==='joint');
