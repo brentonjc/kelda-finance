@@ -2709,7 +2709,7 @@ window.addEventListener('unhandledrejection',function(e){
       <div class="card ex-quick" onclick="exportFullBackup()">
         <div class="ex-quick-ico"><i class="ti ti-device-floppy"></i></div>
         <div class="ex-quick-title">Full Backup</div>
-        <div class="ex-quick-desc">All data as JSON — restore on any device</div>
+        <div class="ex-quick-desc">All data, with an optional password — restore on any device</div>
         <button class="btn btn-primary btn--block"><i class="ti ti-download"></i> Download Backup</button>
       </div>
       <div class="card ex-quick" onclick="exportTransactionsCSV()">
@@ -2730,7 +2730,7 @@ window.addEventListener('unhandledrejection',function(e){
     <div class="card mb">
       <div class="section-label">↑ Restore from Backup</div>
       <p class="ex-restore-desc">
-        Upload a previously exported JSON backup file to restore all your data. This will replace your current data — make sure to export a fresh backup first. The app reloads once the restore is done.
+        Upload a previously exported JSON backup file to restore all your data. This will replace your current data — make sure to export a fresh backup first. A password-protected backup asks for its password first. The app reloads once the restore is done.
       </p>
       <div class="ex-restore-row">
         <label class="btn btn-ghost ex-file-btn">

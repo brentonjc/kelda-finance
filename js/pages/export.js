@@ -746,11 +746,181 @@ function kfBackupNudge() {
   if (b) b.textContent = 'Back up';
 }
 
-function exportFullBackup() {
-  downloadFile(JSON.stringify(buildFullBackup(), null, 2), exportFilename('backup', 'json'), 'application/json');
+// ── Password-protected backups ───────────────────────────────
+// A backup file is the one copy of Kelda's data that leaves the device, so it can be
+// locked with a password. The file is AES-GCM encrypted with a key made from the
+// password by PBKDF2 (SHA-256, 600,000 rounds, random salt). Kelda never stores the
+// password, so a forgotten one can't be recovered, and the file can't be opened.
+// Plain (older) backups still restore as before.
+var KF_BACKUP_FORMAT = 'kelda-protected-backup';
+var KF_BACKUP_ITER = 600000;
+var KF_BACKUP_MIN_PW = 8;
+
+function kfB64(buf) {
+  var b = new Uint8Array(buf), s = '';
+  for (var i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function kfUnb64(str) {
+  var s = atob(String(str || '')), b = new Uint8Array(s.length);
+  for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return b;
+}
+function kfCryptoReady() {
+  return typeof crypto !== 'undefined' && crypto && crypto.subtle && typeof crypto.getRandomValues === 'function';
+}
+function kfBackupKey(password, salt, iterations) {
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey'])
+    .then(function(base) {
+      return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: iterations },
+        base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    });
+}
+function kfIsProtectedBackup(d) {
+  return !!d && typeof d === 'object' && d._format === KF_BACKUP_FORMAT;
+}
+// payload → the protected file's object. Only the format, date and crypto settings are
+// left readable; the household's name and every figure are inside the encrypted part.
+function kfEncryptBackup(payload, password) {
+  var salt = crypto.getRandomValues(new Uint8Array(16));
+  var iv = crypto.getRandomValues(new Uint8Array(12));
+  var plain = new TextEncoder().encode(JSON.stringify(payload));
+  return kfBackupKey(password, salt, KF_BACKUP_ITER).then(function(key) {
+    return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, plain);
+  }).then(function(ct) {
+    return {
+      _format: KF_BACKUP_FORMAT, _formatVersion: 1,
+      _exported: payload && payload._exported || new Date().toISOString(),
+      kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations: KF_BACKUP_ITER, salt: kfB64(salt) },
+      cipher: { name: 'AES-GCM', iv: kfB64(iv) },
+      data: kfB64(ct),
+    };
+  });
+}
+// The protected file's object → the backup payload. Rejects with code 'wrong-password'
+// when the password doesn't open it (AES-GCM also catches a damaged file).
+function kfDecryptBackup(env, password) {
+  if (!kfIsProtectedBackup(env) || !env.kdf || !env.cipher || !env.data) return Promise.reject(new Error('Not a Kelda protected backup'));
+  var iter = Number(env.kdf.iterations);
+  if (!(iter >= 100000 && iter <= 10000000)) return Promise.reject(new Error('This backup uses settings Kelda doesn’t recognise'));
+  return kfBackupKey(password, kfUnb64(env.kdf.salt), iter).then(function(key) {
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv: kfUnb64(env.cipher.iv) }, key, kfUnb64(env.data));
+  }).then(function(plain) {
+    return JSON.parse(new TextDecoder().decode(plain));
+  }, function() {
+    var e = new Error('That password doesn’t open this backup'); e.code = 'wrong-password'; throw e;
+  });
+}
+
+// A small sheet, built on demand, for the export and restore password prompts.
+function kfBackupSheet(html) {
+  var old = document.getElementById('kf-backup-sheet');
+  if (old) { try { old.close(); } catch (e) {} old.remove(); }
+  var d = document.createElement('dialog');
+  d.id = 'kf-backup-sheet';
+  d.className = 'c-sheet calm';
+  d.setAttribute('aria-labelledby', 'kf-bk-title');
+  d.innerHTML = '<div class="c-sheet-in">' + html + '</div>';
+  d.addEventListener('close', function() { setTimeout(function() { d.remove(); }, 0); });
+  document.body.appendChild(d);
+  if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+  return d;
+}
+function kfBackupSheetClose() {
+  var d = document.getElementById('kf-backup-sheet');
+  if (d) { try { d.close(); } catch (e) { d.remove(); } }
+}
+
+function kfDownloadBackup(obj, protectedFile) {
+  downloadFile(JSON.stringify(obj, null, 2), exportFilename(protectedFile ? 'backup-protected' : 'backup', 'json'), 'application/json');
   // Record the full-backup timestamp for the data-health insight cards.
   try { save(K.lastFullBackup, today()); } catch(e) {}
-  toast('✅ Full backup downloaded!');
+  toast(protectedFile ? '✅ Password-protected backup downloaded' : '✅ Full backup downloaded!');
+  // Settings shows when the last backup was made, so redraw it if it's on screen.
+  var sp = document.getElementById && document.getElementById('page-settings');
+  if (sp && sp.classList && sp.classList.contains('active') && typeof renderSettings === 'function') renderSettings();
+}
+
+// Every "Back up" button comes here: it asks whether to protect the file first.
+function exportFullBackup() {
+  if (!kfCryptoReady() || typeof document === 'undefined' || !document.createElement) {
+    kfDownloadBackup(buildFullBackup(), false);
+    return;
+  }
+  kfBackupSheet(
+    '<div class="c-sheet-hd"><h2 id="kf-bk-title">Back up Kelda</h2>'
+    + '<button class="c-link" type="button" onclick="kfBackupSheetClose()">Cancel</button></div>'
+    + '<p>A backup holds all your figures. A password keeps the file private if it ends up in email, cloud storage or someone else’s hands.</p>'
+    + '<div class="c-field"><label for="kf-bk-pw">Backup password</label>'
+    + '<input id="kf-bk-pw" type="password" autocomplete="new-password" minlength="' + KF_BACKUP_MIN_PW + '"></div>'
+    + '<div class="c-field"><label for="kf-bk-pw2">Type it again</label>'
+    + '<input id="kf-bk-pw2" type="password" autocomplete="new-password"></div>'
+    + '<p class="tone-amber"><strong>If you forget this password, the backup can’t be opened.</strong> Kelda doesn’t keep it and can’t recover it. Store it somewhere safe, like a password manager. It’s separate from your PIN.</p>'
+    + '<p id="kf-bk-msg" role="status"></p>'
+    + '<div class="c-actions"><button class="btn btn-primary" type="button" id="kf-bk-go" onclick="kfExportProtected()">Download protected backup</button>'
+    + '<button class="btn btn-ghost" type="button" onclick="kfExportPlain()">Download without a password</button></div>'
+  );
+  var f = document.getElementById('kf-bk-pw'); if (f) f.focus();
+}
+function kfExportPlain() {
+  kfBackupSheetClose();
+  kfDownloadBackup(buildFullBackup(), false);
+}
+function kfExportProtected() {
+  var pw = (document.getElementById('kf-bk-pw') || {}).value || '';
+  var pw2 = (document.getElementById('kf-bk-pw2') || {}).value || '';
+  var msg = document.getElementById('kf-bk-msg');
+  var say = function(t) { if (msg) msg.textContent = t; };
+  if (pw.length < KF_BACKUP_MIN_PW) { say('Use at least ' + KF_BACKUP_MIN_PW + ' characters. A short phrase is easy to remember and hard to guess.'); return; }
+  if (pw !== pw2) { say('The two passwords don’t match.'); return; }
+  var btn = document.getElementById('kf-bk-go'); if (btn) btn.disabled = true;
+  say('Protecting your backup…');
+  kfEncryptBackup(buildFullBackup(), pw).then(function(env) {
+    kfBackupSheetClose();
+    kfDownloadBackup(env, true);
+  }, function(err) {
+    if (btn) btn.disabled = false;
+    say('Kelda couldn’t protect the backup: ' + (err && err.message || 'unknown error'));
+  });
+}
+
+// Restore: ask for the password of a protected backup. onOk(payload) gets the
+// decrypted backup; the sheet stays open on a wrong password so they can try again.
+function kfAskBackupPassword(env, onOk, onCancel) {
+  if (!kfCryptoReady()) { onCancel && onCancel('This browser can’t open password-protected backups.'); return; }
+  var when = env._exported ? new Date(env._exported).toLocaleString('en-AU') : '';
+  kfBackupSheet(
+    '<div class="c-sheet-hd"><h2 id="kf-bk-title">Open protected backup</h2>'
+    + '<button class="c-link" type="button" id="kf-bk-cancel">Cancel</button></div>'
+    + '<p>This backup' + (when ? ' from ' + esc(when) : '') + ' is locked with a password. Type the password you chose when you made it.</p>'
+    + '<div class="c-field"><label for="kf-bk-open">Backup password</label>'
+    + '<input id="kf-bk-open" type="password" autocomplete="current-password"></div>'
+    + '<p id="kf-bk-msg" role="status"></p>'
+    + '<div class="c-actions"><button class="btn btn-primary" type="button" id="kf-bk-go">Open backup</button></div>'
+  );
+  var cancelled = true;
+  var d = document.getElementById('kf-backup-sheet');
+  var go = document.getElementById('kf-bk-go'), input = document.getElementById('kf-bk-open'), msg = document.getElementById('kf-bk-msg');
+  var tries = 0;
+  function attempt() {
+    var pw = input.value;
+    if (!pw) { msg.textContent = 'Type the backup password.'; return; }
+    go.disabled = true; msg.textContent = 'Opening…';
+    kfDecryptBackup(env, pw).then(function(payload) {
+      cancelled = false; kfBackupSheetClose(); onOk(payload);
+    }, function(err) {
+      go.disabled = false; tries++;
+      msg.textContent = err && err.code === 'wrong-password'
+        ? 'That password doesn’t open this backup.' + (tries >= 3 ? ' Kelda can’t recover a forgotten backup password, so only the person who made the file can open it.' : '')
+        : (err && err.message || 'Kelda couldn’t open this backup.');
+      input.select();
+    });
+  }
+  go.onclick = attempt;
+  input.addEventListener('keydown', function(e) { if (e.key === 'Enter') attempt(); });
+  document.getElementById('kf-bk-cancel').onclick = function() { kfBackupSheetClose(); };
+  d.addEventListener('close', function() { if (cancelled && onCancel) onCancel('Restore cancelled.'); });
+  input.focus();
 }
 
 // ── 2. RESTORE FROM JSON BACKUP ──────────────────────────────
@@ -790,36 +960,49 @@ function restoreBackupFile(file, report, opts) {
     let d;
     try {
       d = JSON.parse(e.target.result);
-      if (!d._version || !d._app) throw new Error('Not a valid backup file');
+      if (!kfIsProtectedBackup(d) && (!d._version || !d._app)) throw new Error('Not a valid backup file');
     } catch (err) {
       report('Invalid file: ' + err.message, true);
       return;
     }
-
-    const question = opts.setupDone
-      ? 'Restore this backup?\n\nAnything already set up on this device will be replaced.'
-      : '⚠️ This will REPLACE all your current data with the backup.\n\nAre you sure?';
-    if (!confirm(question)) {
-      report('Restore cancelled.', false);
+    if (kfIsProtectedBackup(d)) {
+      report('This backup is password-protected.', false);
+      kfAskBackupPassword(d, function(payload) {
+        if (!payload || !payload._version || !payload._app) { report('Invalid file: Not a valid backup file', true); return; }
+        kfRestoreParsed(payload, report, opts);
+      }, function(why) { report(why, false); });
       return;
     }
-
-    const exportedDate = d._exported ? new Date(d._exported).toLocaleString('en-AU') : 'unknown date';
-    let msg = '✅ Restored backup from ' + exportedDate;
-    try {
-      applyBackup(d);
-      if (opts.setupDone) {
-        localStorage.setItem('kf_onboarding_complete', 'true');
-        localStorage.setItem('kelda_wizard_complete', 'true');
-      }
-    } catch (err) { msg = '⚠️ Restore incomplete: ' + err.message; }   // e.g. storage full
-    // Reload even after a partial restore, so nothing stale in memory is saved over it.
-    try { localStorage.setItem('kf_restore_toast', msg); } catch(e) {}
-    report('Restored — reloading…', false);
-    location.reload();
+    kfRestoreParsed(d, report, opts);
   };
   reader.onerror = () => report('Could not read that file.', true);
   reader.readAsText(file);
+}
+
+// The confirm, write and reload half of a restore, once the backup is readable.
+function kfRestoreParsed(d, report, opts) {
+  opts = opts || {};
+  const question = opts.setupDone
+    ? 'Restore this backup?\n\nAnything already set up on this device will be replaced.'
+    : '⚠️ This will REPLACE all your current data with the backup.\n\nAre you sure?';
+  if (!confirm(question)) {
+    report('Restore cancelled.', false);
+    return;
+  }
+
+  const exportedDate = d._exported ? new Date(d._exported).toLocaleString('en-AU') : 'unknown date';
+  let msg = '✅ Restored backup from ' + exportedDate;
+  try {
+    applyBackup(d);
+    if (opts.setupDone) {
+      localStorage.setItem('kf_onboarding_complete', 'true');
+      localStorage.setItem('kelda_wizard_complete', 'true');
+    }
+  } catch (err) { msg = '⚠️ Restore incomplete: ' + err.message; }   // e.g. storage full
+  // Reload even after a partial restore, so nothing stale in memory is saved over it.
+  try { localStorage.setItem('kf_restore_toast', msg); } catch(e) {}
+  report('Restored — reloading…', false);
+  location.reload();
 }
 
 function restoreBackup(event) {

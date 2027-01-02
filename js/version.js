@@ -27,11 +27,29 @@
 //  Writing guide: docs/specs/whats-new.md §6.
 // ═══════════════════════════════════════════════════════════════
 
-var APP_VERSION = '2.15.2';
+var APP_VERSION = '2.16.0';
 
 // Newest first. `date` is ISO YYYY-MM-DD. `notes` is a short list
 // of human-readable highlights shown in the Settings history.
 var APP_CHANGELOG = [
+  {
+    version: '2.16.0',
+    date: '2027-01-02',
+    title: 'Password-protected backups',
+    headline: 'Lock your backup files with a password',
+    highlight: true,
+    benefits: [
+      'Choose a password when you back up, so the file stays private in email or cloud storage',
+      'Restoring asks for the password, and older backups still restore as before',
+      'Kelda never keeps the password, so store it somewhere safe: a forgotten one can’t be recovered',
+    ],
+    link: { page: 'export', label: 'Back up now' },
+    notes: [
+      'Back up now asks whether to protect the file with a password of at least 8 characters, or download it without one',
+      'A protected backup is encrypted on this device (AES-GCM, with a key made from your password), and nothing in the file is readable without it',
+      'The backup password is separate from your PIN, and Kelda can’t recover it',
+    ],
+  },
   {
     version: '2.15.2',
     date: '2027-01-02',
