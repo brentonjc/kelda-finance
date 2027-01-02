@@ -482,6 +482,8 @@ function txLoadMore(){
 }
 
 function renderTx(){
+  // The calm Spending page draws instead, unless the classic list is chosen (spending.js)
+  if(typeof spRender==='function' && spRender()) return;
   buildMonthFilter();
   buildAcctFilter();
   buildTxCatFilter();

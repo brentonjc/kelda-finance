@@ -1092,7 +1092,7 @@ window.addEventListener('unhandledrejection',function(e){
     <div class="nav-glabel">Core Features</div>
     <a class="nav-item active" id="n-dashboard" onclick="go('dashboard')" aria-current="page"><span class="ni"><i class="ti ti-home"></i></span><span class="nav-lbl">My Dashboard</span></a>
     <a class="nav-item" id="n-quickstart" onclick="go('quickstart')"><span class="ni"><i class="ti ti-rocket"></i></span><span class="nav-lbl">Quick Start</span></a>
-    <a class="nav-item" id="n-transactions" onclick="go('transactions')"><span class="ni"><i class="ti ti-credit-card"></i></span><span class="nav-lbl">Transactions</span></a>
+    <a class="nav-item" id="n-transactions" onclick="go('transactions')"><span class="ni"><i class="ti ti-credit-card"></i></span><span class="nav-lbl">Spending</span></a>
     <a class="nav-item" id="n-cash" onclick="go('cash')"><span class="ni"><i class="ti ti-building-bank"></i></span><span class="nav-lbl">Bank Accounts</span></a>
     <a class="nav-item" id="n-bva" onclick="go('bva')"><span class="ni"><i class="ti ti-chart-bar"></i></span><span class="nav-lbl">Budget</span></a>
     <a class="nav-item" id="n-goals" onclick="go('goals')"><span class="ni"><i class="ti ti-target"></i></span><span class="nav-lbl">Goals</span></a>
@@ -1530,12 +1530,15 @@ window.addEventListener('unhandledrejection',function(e){
 
   <!-- ═══ TRANSACTIONS ═══ -->
   <div class="page" id="page-transactions">
+    <div id="spend-calm" class="calm sp" hidden></div>
+    <div id="tx-classic">
     <div class="page-title">Income & Expenses</div>
     <div class="page-sub" id="tx-page-sub">Log and review your transactions</div>
     <div id="how-to-transactions"></div>
     <div class="tx-actions">
       <button class="btn btn-primary" onclick="openTxModal()"><i class="ti ti-plus"></i> Add Transaction</button>
       <button class="btn btn-ghost" onclick="go('upload')"><i class="ti ti-upload"></i> Upload Transactions</button>
+      <button class="btn btn-ghost" onclick="spClassic(false)"><i class="ti ti-sparkles"></i> Try the new Spending page</button>
     </div>
 
     <div class="card">
@@ -1585,6 +1588,7 @@ window.addEventListener('unhandledrejection',function(e){
         <div class="empty" id="tx-empty" style="display:none"><div class="ei"><i class="ti ti-cash-off"></i></div><p>No transactions yet.</p></div>
       </div>
     </div>
+      </div>
   </div>
 
   <!-- ═══ ADD TRANSACTION MODAL ═══ -->
@@ -3441,6 +3445,7 @@ window.addEventListener('unhandledrejection',function(e){
 <!-- Pages -->
 <script defer src="js/pages/dashboard.js"></script>
 <script defer src="js/pages/home.js"></script>
+<script defer src="js/pages/spending.js"></script>
 <script defer src="js/pages/insights.js"></script>
 <script defer src="js/pages/transactions.js"></script>
 <script defer src="js/pages/bills.js"></script>

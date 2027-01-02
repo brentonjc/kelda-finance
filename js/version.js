@@ -27,11 +27,31 @@
 //  Writing guide: docs/specs/whats-new.md §6.
 // ═══════════════════════════════════════════════════════════════
 
-var APP_VERSION = '2.16.0';
+var APP_VERSION = '2.17.0';
 
 // Newest first. `date` is ISO YYYY-MM-DD. `notes` is a short list
 // of human-readable highlights shown in the Settings history.
 var APP_CHANGELOG = [
+  {
+    version: '2.17.0',
+    date: '2027-01-02',
+    title: 'A calmer Spending page',
+    headline: 'See the year’s spending, then the payments behind it',
+    highlight: true,
+    benefits: [
+      'Spending opens on last year’s total against your budget, with a chart you can tap by month',
+      'A “to sort” prompt shows payments without a category, and search finds any payment',
+      'Year in review shows each category against its budget and the year before',
+    ],
+    link: { page: 'transactions', label: 'See your Spending' },
+    notes: [
+      'Transactions is now called Spending, grouped by month with a total for each month',
+      'Tap a month in the chart to see only that month, or tap “to sort” to see payments without a category',
+      'Year in review compares like for like: a year so far is set against the same months of the year before',
+      'Transfers are listed and labelled, but never counted as spending',
+      'The classic list is still there for bulk edits and re-categorising',
+    ],
+  },
   {
     version: '2.16.0',
     date: '2027-01-02',
