@@ -137,3 +137,26 @@ dialog.c-sheet::backdrop{background:rgba(0,0,0,.35)}
 .bl-c-ssec h2{font-size:17px}
 .bl-c-yoy-lbl{margin-top:16px}
 .bl-c-yoy{margin-top:16px}
+/* ── Bank accounts (js/pages/cash-calm.js) ─────────────────────── */
+.ct-manage-btns{display:inline-flex;flex-wrap:wrap;gap:8px}
+.ct-c .c-sec{margin-top:26px}
+.ct-c-stale{margin:18px 0 0}
+.ct-c-stale .r{color:var(--c-accent);font-weight:600}
+.ct-c-closed-row .t,.ct-c-closed-row .r{color:var(--muted)}
+.ct-c-closed{margin-top:22px}
+.ct-c-closed summary{cursor:pointer;font-size:15px;font-weight:600;color:var(--muted);min-height:44px;display:flex;align-items:center;gap:8px}
+.ct-c-closed summary small{font-weight:400}
+.ct-c-closed summary:focus-visible{outline:3px solid color-mix(in srgb,var(--c-accent) 55%,transparent);outline-offset:2px;border-radius:6px}
+.ct-c-inline{min-height:0;padding:0}
+.ct-c-foot{margin-top:28px}
+.ct-c-sbig{font-size:clamp(32px,5vw,44px)}
+.ct-c-sbig small{display:block;font-size:15px;font-weight:400;letter-spacing:0;color:var(--muted)}
+.ct-c-h{font-family:var(--c-font);font-size:17px;font-weight:600;margin:22px 0 8px}
+.ct-c-bars i.ct-c-carried{opacity:.45}
+.ct-c-bars i.ct-c-owed{background:color-mix(in srgb,var(--c-bad) 45%,transparent)}
+.ct-c-bars i.ct-c-none{background:none}
+.ct-c-months .c-edit-row label{display:grid;gap:2px}
+.ct-c-ml{font-size:16px;color:var(--text)}
+.ct-c-md{font-size:13px;color:var(--muted)}
+.ct-c-static{cursor:default}
+.ct-c-bs{margin-top:10px;font-size:14px}

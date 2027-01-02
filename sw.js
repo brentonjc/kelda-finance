@@ -51,6 +51,7 @@ const SHELL = [
   './js/pages/home.js',
   './js/pages/spending.js',
   './js/pages/bills-calm.js',
+  './js/pages/cash-calm.js',
   './js/pages/transactions.js',
   './js/pages/bills.js',
   './js/pages/mortgage.js',
