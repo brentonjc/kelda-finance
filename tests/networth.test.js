@@ -285,10 +285,46 @@ test('deleting the first property leaves the other with its own loan history', (
   assert.deepEqual(plain(a.ctx.LIAB_MONTHLY), {});
 });
 
-test('recorded equities count before the first purchase still listed', () => {
-  const a = loadApp({ CT: cash({ '2025-01': 0 }), EQ_MONTHLY: { '2025-03': { closing: 700 } },
-    EQUITIES: [{ id: 1, type: 'stock', qty: 10, cost: 100, currentPrice: 200, purchaseDate: '2026-08-05', sales: [] }] });
-  assert.deepEqual(['2025-02', '2025-03', '2025-04'].map((m) => a.month(m).equities), [0, 700, 700]);
+test('recorded equities before the first purchase are ignored, and not carried past it', () => {
+  const shares = [{ id: 1, type: 'stock', qty: 10, cost: 100, currentPrice: 200, purchaseDate: '2026-08-05', sales: [] }];
+  const at = (a) => ['2026-05', '2026-06', '2026-07', '2026-08', '2027-01'].map((m) => a.month(m).equities);
+  const typed = loadApp({ CT: cash({ '2026-05': 0 }), EQ_MONTHLY: { '2026-06': { closing: 700 } }, EQUITIES: shares });
+  assert.deepEqual(at(typed), [0, 0, 0, 1000, 2000]);
+  const saved = loadApp({ CT: cash({ '2026-05': 0 }), EQUITIES: shares }, { cff_eq_history: { '2026-06': 700 } });
+  assert.deepEqual(at(saved), [0, 0, 0, 1000, 2000]);
+});
+
+test('a property with no date waits for the earliest dated one, with its loan', () => {
+  const a = loadApp({ CT: cash({ '2026-05': 0 }), MORTGAGE: { properties: [
+    house({ acquiredDate: '' }), house({ id: 2, homeValue: 500000, balance: 400000, acquiredDate: '2026-08-10' })] } });
+  assert.deepEqual(['2026-05', '2026-07'].map((m) => [a.month(m).property, a.month(m).liabilities]), [[0, 0], [0, 0]]);
+  assert.deepEqual([a.month('2026-08').property, a.month('2026-08').liabilities], [1400000, 1000000]);
+});
+
+test('a purchase date saved only in the older format still counts', () => {
+  const a = loadApp({ CT: cash({ '2026-05': 0 }), MORTGAGE: { acquiredDate: '2026-08-10', properties: [house({ acquiredDate: '' })] } });
+  assert.deepEqual(['2026-07', '2026-08'].map((m) => a.month(m).property), [0, 900000]);
+});
+
+test('adding a property starts with an empty form and keeps unsaved edits to the first', () => {
+  const a = loadApp({ CT: cash({ '2026-05': 0 }), MORTGAGE: { properties: [house({ rate: 6, years: 30, original: 650000, offset: 1000 })] } });
+  const els = {}, el = (id) => els[id] || (els[id] = { value: '', style: {}, classList: { add() {}, remove() {}, toggle() {} }, appendChild() {} });
+  a.ctx.document.getElementById = el;
+  a.ctx.prompt = () => 'Second';
+  // Only the form fields matter here: stop where the results panel starts
+  const render = a.ctx.renderMortgage, stop = new Error('results panel');
+  a.ctx.mortgageRenderTabs = () => {};
+  a.ctx.mortgagePopulateLiabilitySelect = () => { throw stop; };
+  a.ctx.renderMortgage = () => { try { render(); } catch (e) { if (e !== stop) throw e; } };
+  el('m-linked-liability').value = '__none__';
+  a.ctx.renderMortgage();
+  el('m-homevalue').value = '950000';
+  a.ctx.mortgageAddProperty();
+  ['m-balance', 'm-original', 'm-rate', 'm-years', 'm-homevalue', 'm-offset', 'm-acquired', 'm-purchase-price'].forEach((id) => assert.equal(el(id).value, '', id));
+  a.ctx.mortgageSwitchProp(0);
+  const [first, second] = a.ctx.MORTGAGE.properties;
+  assert.deepEqual([first.homeValue, first.balance, second.homeValue, second.balance], [950000, 600000, 0, 0]);
+  assert.equal(el('m-homevalue').value, 950000);
 });
 
 test('typing a new single super balance keeps the old one for earlier months', () => {

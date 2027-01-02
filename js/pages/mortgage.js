@@ -65,6 +65,7 @@ function mortgageSwitchProp(idx) {
 }
 
 function mortgageAddProperty() {
+  _mortgageSaveActive(); // keep what's typed for the current property
   var props = _mortgageEnsureProps();
   var newProp = {
     id: Date.now(),
@@ -411,17 +412,18 @@ function updateCTOffsetBanner(balance,month){
 
 function renderMortgage(){
   mortgageRenderTabs();
-  // Load active property into form fields
+  // Load active property into form fields, clearing any it has no value for: figures left over
+  // from another property would be saved to this one
   var p=_mortgageActiveProp();
   var m=p; // alias so remaining code below still works
-  if(m.balance)document.getElementById('m-balance').value=m.balance;
-  if(m.original)document.getElementById('m-original').value=m.original;
-  if(m.rate)document.getElementById('m-rate').value=m.rate;
-  if(m.years)document.getElementById('m-years').value=m.years;
-  if(m.homeValue)document.getElementById('m-homevalue').value=m.homeValue;
-  if(m.reptype)document.getElementById('m-reptype').value=m.reptype;
-  if(m.offset)document.getElementById('m-offset').value=m.offset;
-  if(m.offsetName)document.getElementById('m-offset-name').value=m.offsetName;
+  document.getElementById('m-balance').value=m.balance||'';
+  document.getElementById('m-original').value=m.original||'';
+  document.getElementById('m-rate').value=m.rate||'';
+  document.getElementById('m-years').value=m.years||'';
+  document.getElementById('m-homevalue').value=m.homeValue||'';
+  document.getElementById('m-reptype').value=m.reptype||'pi';
+  document.getElementById('m-offset').value=m.offset||'';
+  document.getElementById('m-offset-name').value=m.offsetName||'';
   const acqEl=document.getElementById('m-acquired');
   if(acqEl)acqEl.value=m.acquiredDate||'';
   const ppEl=document.getElementById('m-purchase-price');

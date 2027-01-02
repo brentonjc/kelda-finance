@@ -63,10 +63,12 @@ function _nwLinkedLiab(p) {
   if (!p.linkedLiabilityId || typeof LIABILITIES === 'undefined') return null;
   return LIABILITIES.find(function(l) { return l.id === p.linkedLiabilityId; }) || null;
 }
-// When a property, and so the mortgage on it, starts to count
+// When a property, and so the mortgage on it, starts to count. One with no date waits for the
+// earliest property that has one. Older data may only have the date outside the properties list.
 function _nwPropStart(p) {
-  var l = _nwLinkedLiab(p);
-  return (p.acquiredDate || (l && l.openedDate) || '').slice(0, 7) || null;
+  var l = _nwLinkedLiab(p), own = p.acquiredDate || (l && l.openedDate);
+  var first = own || _nwProps().map(function(x) { return x.acquiredDate; }).filter(Boolean).sort()[0] || MORTGAGE.acquiredDate || '';
+  return first.slice(0, 7) || null;
 }
 function nwPropKey(p) { return p.id !== undefined && p.id !== null ? String(p.id) : 'primary'; }
 
@@ -298,6 +300,8 @@ function _nwContext() {
     var d = (h.purchaseDate || h.grantDate || '').slice(0, 7);
     if (d && (!ctx.eqStart || d < ctx.eqStart)) ctx.eqStart = d;
   });
+  // A portfolio value recorded before the first purchase doesn't count, then or carried forward
+  if (ctx.eqStart) Object.keys(ctx.eqPoints).forEach(function(m) { if (m < ctx.eqStart) delete ctx.eqPoints[m]; });
   return ctx;
 }
 
