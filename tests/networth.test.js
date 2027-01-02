@@ -320,11 +320,23 @@ test('adding a property starts with an empty form and keeps unsaved edits to the
   a.ctx.renderMortgage();
   el('m-homevalue').value = '950000';
   a.ctx.mortgageAddProperty();
+  assert.equal(JSON.parse(a.store.cff_mortgage).properties[0].homeValue, 900000); // not stored until saved
   ['m-balance', 'm-original', 'm-rate', 'm-years', 'm-homevalue', 'm-offset', 'm-acquired', 'm-purchase-price'].forEach((id) => assert.equal(el(id).value, '', id));
   a.ctx.mortgageSwitchProp(0);
   const [first, second] = a.ctx.MORTGAGE.properties;
   assert.deepEqual([first.homeValue, first.balance, second.homeValue, second.balance], [950000, 600000, 0, 0]);
   assert.equal(el('m-homevalue').value, 950000);
+  first.years = 0;
+  el('m-years').value = '25'; // still being typed when the page is opened again
+  a.ctx.renderMortgage();
+  assert.equal(el('m-years').value, '25');
+});
+
+test('deleting the first property also drops its purchase date', () => {
+  const a = loadApp({ CT: cash({ '2026-05': 0 }), MORTGAGE: { acquiredDate: '2026-08-10', properties: [house({ acquiredDate: '2026-08-10' }), house({ id: 2, acquiredDate: '' })] } });
+  ['renderMortgage', 'mortgageRenderTabs'].forEach((f) => { a.ctx[f] = () => {}; });
+  a.ctx.mortgageDeleteProp(0);
+  assert.equal(a.month('2026-06').property, 900000);
 });
 
 test('typing a new single super balance keeps the old one for earlier months', () => {
