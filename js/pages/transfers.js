@@ -71,6 +71,25 @@ function trIsPendingTx(txId) {
   });
 }
 
+// Removes the confirmed pairs and the suggestions that use any of these transactions,
+// for when the transactions are deleted. Before, a deleted transaction's pair stayed, so
+// the Transfers page counted it and Clear Transactions left every pair behind.
+// The other transaction of a pair is kept as it is. Returns the number of pairs removed.
+function trRemovePairsFor(txIds) {
+  var gone = {};
+  (txIds || []).forEach(function(id) { gone[String(id)] = true; });
+  var uses = function(p) {
+    return ['txIdA', 'txIdB', 'debitTxId', 'creditTxId'].some(function(f) { return p && p[f] != null && gone[String(p[f])]; });
+  };
+  var before = TRANSFERS.length, pendBefore = TRANSFERS_PENDING.length;
+  TRANSFERS = TRANSFERS.filter(function(p) { return !uses(p); });
+  TRANSFERS_PENDING = TRANSFERS_PENDING.filter(function(p) { return !uses(p); });
+  if (TRANSFERS.length !== before) { try { save(K.transfers, TRANSFERS); } catch(e) {} }
+  if (TRANSFERS_PENDING.length !== pendBefore) { try { save(K.transfersPending, TRANSFERS_PENDING); } catch(e) {} }
+  if (typeof kcInvalidatePairs === 'function') kcInvalidatePairs();
+  return before - TRANSFERS.length;
+}
+
 // Transfer keywords for detection
 var TRANSFER_KEYWORDS = [
   'transfer', 'internal', 'linked account', 'own transfer', 'between accounts',
@@ -97,8 +116,10 @@ function detectTransfers(txArray, options) {
   });
 
   // Existing pending pair keys for dedup
+  // A re-run builds the suggestion list afresh (it replaces the old one), so the
+  // suggestions still waiting are found again rather than skipped and lost.
   var existingPendingKeys = {};
-  TRANSFERS_PENDING.forEach(function(p) {
+  if (!rerunAll) TRANSFERS_PENDING.forEach(function(p) {
     existingPendingKeys[p.debitTxId + ':' + p.creditTxId] = true;
   });
 
@@ -206,6 +227,14 @@ function detectTransfers(txArray, options) {
     }
   }
 
+  // Suggestions waiting now that a re-run would drop (their transactions are gone,
+  // paired or no longer match). Confirmed pairs are never removed by detection.
+  if (rerunAll) {
+    var fresh = {};
+    result.pending.forEach(function(p) { fresh[p.debitTxId + ':' + p.creditTxId] = true; });
+    result.droppedPending = TRANSFERS_PENDING.filter(function(p) { return !fresh[p.debitTxId + ':' + p.creditTxId]; }).length;
+  }
+
   return result;
 }
 
@@ -223,13 +252,15 @@ function runDetection(rerunAll, silent) {
 
       if (rerunAll) {
         // Show preview banner if destructive
-        if (result.updatedPairs > 0 || result.removedPairs > 0) {
+        // Before, this said it would remove confirmed pairs, which a re-run never does
+        if (result.droppedPending > 0) {
           var bannerEl = document.getElementById('tr-rerun-preview');
           if (bannerEl) {
             bannerEl.style.display = 'block';
             var msgEl = document.getElementById('tr-rerun-preview-msg');
-            if (msgEl) msgEl.textContent = 'Re-run will update ' + result.updatedPairs
-              + ' pairs and remove ' + result.removedPairs + ' confirmed pairs. Proceed?';
+            if (msgEl) msgEl.textContent = 'Re-run will remove ' + result.droppedPending
+              + (result.droppedPending === 1 ? ' suggestion' : ' suggestions')
+              + ' waiting for review that no longer match. Confirmed pairs are kept. Proceed?';
             var proceedBtn = document.getElementById('tr-rerun-proceed');
             if (proceedBtn) {
               proceedBtn.onclick = function() {
@@ -737,10 +768,18 @@ function renderTransfers() {
   try { lastRun = localStorage.getItem('kf_transfer_lastrun') || ''; } catch(e) {}
 
   // KPI stats
+  // Excluded = the transactions left out of totals, by the same rule as every page
+  // (core.js kcIsTransferTx). Before, it was two per pair, counting pairs whose
+  // transactions had been deleted and missing transfers that were never paired.
   var totalTx  = TX.length;
-  var excluded = TRANSFERS.length * 2;
+  var txIds = {};
+  TX.forEach(function(t) { txIds[String(t.id)] = true; });
+  var livePairs = TRANSFERS.filter(function(p) {
+    return [p.debitTxId, p.creditTxId, p.txIdA, p.txIdB].some(function(id) { return id != null && txIds[String(id)]; });
+  });
+  var excluded = TX.filter(function(t) { return typeof kcIsTransferTx === 'function' ? kcIsTransferTx(t) : trIsConfirmedTx(t.id); }).length;
   var included = totalTx - excluded;
-  var totalExcluded = TRANSFERS.reduce(function(s, p) { return s + (p.amount || 0); }, 0);
+  var totalExcluded = livePairs.reduce(function(s, p) { return s + (p.amount || 0); }, 0);
   var pendingCount = TRANSFERS_PENDING.length;
 
   // Unmatched transactions: catId=transfers but no confirmed pair
@@ -755,7 +794,7 @@ function renderTransfers() {
   var kpiHtml = '<div class="tr-kpis">'
     + _trKpiTile('Total transactions', totalTx, '', 'tr-kpi-dim')
     + _trKpiTile('Included in analysis', included, '', 'tone-green')
-    + _trKpiTile('Excluded (transfers)', excluded, TRANSFERS.length + ' pairs · ' + fmt(totalExcluded), 'tone-pink')
+    + _trKpiTile('Excluded (transfers)', excluded, livePairs.length + ' pairs · ' + fmt(totalExcluded), 'tone-pink')
     + _trKpiTile('Pending review', pendingCount, pendingCount > 0 ? 'Needs your review' : 'All reviewed',
         pendingCount > 0 ? 'tone-amber' : 'tr-kpi-dim')
     + '</div>';
@@ -820,7 +859,7 @@ function renderTransfers() {
     + '<div class="tr-kpis tr-kpi-grid">'
     + _trKpiTile('Total transactions', totalTx, '', 'tr-kpi-dim')
     + _trKpiTile('Included in analysis', included, '', 'tone-green')
-    + _trKpiTile('Excluded (transfers)', excluded, TRANSFERS.length + ' pairs · ' + fmt(totalExcluded), 'tone-pink')
+    + _trKpiTile('Excluded (transfers)', excluded, livePairs.length + ' pairs · ' + fmt(totalExcluded), 'tone-pink')
     + _trKpiTile('Pending review', pendingCount, pendingCount > 0 ? 'Needs your review' : 'All reviewed',
         pendingCount > 0 ? 'tone-amber' : 'tr-kpi-dim')
     + '</div>'
