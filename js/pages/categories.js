@@ -1418,7 +1418,7 @@ function resetDefaultCategories() {
   if (!confirm("Reset to default categories?")) return;
   LCATS = _BUILT_IN_CATS.slice();
   save(K.categories, LCATS);
-  try { localStorage.setItem("cff_cat_version", 6); } catch(e) {}
+  try { localStorage.setItem("cff_cat_version", CAT_VERSION); } catch(e) {}
   renderCategories();
   populateTxCatSelect();
   toast("Categories reset!");

@@ -363,13 +363,15 @@ function renderSuperPage(){
   const fill=(id,v)=>{const e=document.getElementById(id);if(e&&v!==undefined&&v!==null&&!e.matches(':focus'))e.value=v;};
   const d=SUPER;
   if(d.b){
-    ['balance','age','retire','salary','sgc','extra'].forEach(f=>fill('sb-'+f,d.b[f]));
+    ['balance','age','retire','salary','extra'].forEach(f=>fill('sb-'+f,d.b[f]));
+    fill('sb-sgc', superSgRate(d.b));
     fill('sb-inflation',d.b.inflation);
     fill('sb-return', d.b.ret !== undefined ? d.b.ret : 7);
     fill('sb-fees',   d.b.fees !== undefined ? d.b.fees : 0.8);
   }
   if(d.s){
-    ['balance','age','retire','salary','sgc','extra'].forEach(f=>fill('ss-'+f,d.s[f]));
+    ['balance','age','retire','salary','extra'].forEach(f=>fill('ss-'+f,d.s[f]));
+    fill('ss-sgc', superSgRate(d.s));
     fill('ss-return',d.s.ret);fill('ss-fees',d.s.fees);fill('ss-inflation',d.s.inflation);
   }
   // Render multi-account lists, sync totals, then render table
@@ -406,7 +408,7 @@ function projectSuperLifecycle(d){
     const currentAge=(d.age||40)+y-1;
     const{ret,fees}=artLifecycleReturn(currentAge);
     const r=(ret-fees)/100;
-    const contrib=sal*(d.sgc||11.5)/100+(d.extra||0);
+    const contrib=superNetContrib(sal,d);
     bal=bal*(1+r)+contrib;sal*=1.03;cumInfl*=(1+infl);
     rows.push({age:currentAge+1,nominal:bal,real:bal/cumInfl,pool:artLifecycleReturn(currentAge+1).label});
   }

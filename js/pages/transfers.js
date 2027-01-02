@@ -923,15 +923,20 @@ function _trBuildChartCard() {
     + '</div></div></div>';
 }
 
+// Local year-month, not UTC (toISOString shifted every month back by one in Sydney)
+function _trYM(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+
 function _trGetMonthLabels() {
   var now = new Date();
   var n = _trPeriod === '6m' ? 6 : _trPeriod === '12m' ? 12 : 24;
   if (_trPeriod === 'all' && TRANSFERS.length > 0) {
-    var earliest = TRANSFERS.reduce(function(min, p) { return p.date < min ? p.date : min; }, TRANSFERS[0].date || '2000-01');
+    var earliest = TRANSFERS.reduce(function(min, p) { return p.date && (!min || p.date < min) ? p.date : min; }, '');
     var months = [];
-    var d = new Date(earliest + '-01');
+    // earliest is a full date (YYYY-MM-DD); start at the 1st of its month, in local time
+    var ey = parseInt(String(earliest).slice(0, 4), 10), em = parseInt(String(earliest).slice(5, 7), 10) - 1;
+    var d = new Date(isNaN(ey) ? now.getFullYear() : ey, isNaN(em) ? now.getMonth() : em, 1);
     while (d <= now) {
-      months.push(d.toISOString().slice(0, 7));
+      months.push(_trYM(d));
       d.setMonth(d.getMonth() + 1);
     }
     return months;
@@ -939,7 +944,7 @@ function _trGetMonthLabels() {
   var labels = [];
   for (var i = n - 1; i >= 0; i--) {
     var d2 = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    labels.push(d2.toISOString().slice(0, 7));
+    labels.push(_trYM(d2));
   }
   return labels;
 }

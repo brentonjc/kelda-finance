@@ -32,6 +32,14 @@ function _assetsLiabSegments() {
     var bal = Number(l.balance) || 0;
     if (!bal) return;
     var typeMap = {
+      'mortgage':   { label: 'Mortgage',       color: '#EF4444' },
+      'car_loan':   { label: 'Car Loan',       color: '#F97316' },
+      'personal_loan': { label: 'Personal Loan', color: '#F59E0B' },
+      'credit_card':{ label: 'Credit Card',    color: '#EC4899' },
+      'investment_loan': { label: 'Investment Loan', color: '#3B82F6' },
+      'bnpl':       { label: 'Buy Now Pay Later', color: '#EF4444' },
+      'tax_debt':   { label: 'Tax Debt',       color: '#DC2626' },
+      // Older saved types, kept so earlier data still reads
       'car':        { label: 'Car Loan',       color: '#F97316' },
       'personal':   { label: 'Personal Loan',  color: '#F59E0B' },
       'credit':     { label: 'Credit Card',    color: '#EC4899' },
@@ -40,7 +48,7 @@ function _assetsLiabSegments() {
       'investment': { label: 'Investment Loan',color: '#3B82F6' },
       'other':      { label: 'Other Debt',     color: '#6B7280' }
     };
-    var info = typeMap[l.type] || { label: l.type || 'Other', color: '#6B7280' };
+    var info = typeMap[l.type] || typeMap.other;
     addSeg(info.label, bal, info.color);
   });
 

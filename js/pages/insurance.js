@@ -27,6 +27,14 @@ function insTypeChanged(){
 }
 
 // Auto-fill Cover Need from the needs analysis inputs when type/person changes
+// Policies save who is covered as 'brenton', 'shelley' or 'joint', while the needs
+// analysis works per person with the prefixes 'b' and 's'. Match both forms.
+var INS_PFX_PERSON = { b: 'brenton', s: 'shelley' };
+function insCovers(pol, pfx) {
+  var c = pol && pol.covered;
+  return c === 'joint' || c === pfx || c === INS_PFX_PERSON[pfx];
+}
+
 function insAutoFillNeed(){
   const type    = document.getElementById('ins-type')?.value||'';
   const covered = document.getElementById('ins-covered')?.value||'joint';
@@ -216,9 +224,9 @@ function _computeNeedsData(pfx) {
   const ipAnnual  = ipMonthly * 12;
 
   // Existing cover from policies
-  const existLife  = INS.filter(i => i.type === 'Life' && (i.covered === pfx || i.covered === 'joint')).reduce((s,i) => s + (i.cover || 0), 0);
-  const polTPD     = INS.filter(i => i.type === 'TPD'  && (i.covered === pfx || i.covered === 'joint')).reduce((s,i) => s + (i.cover || 0), 0);
-  const polIPmo    = INS.filter(i => i.type === 'Income Protection' && (i.covered === pfx || i.covered === 'joint')).reduce((s,i) => s + (i.ipBenefit || (i.cover / 12) || 0), 0);
+  const existLife  = INS.filter(i => i.type === 'Life' && insCovers(i, pfx)).reduce((s,i) => s + (i.cover || 0), 0);
+  const polTPD     = INS.filter(i => i.type === 'TPD'  && insCovers(i, pfx)).reduce((s,i) => s + (i.cover || 0), 0);
+  const polIPmo    = INS.filter(i => i.type === 'Income Protection' && insCovers(i, pfx)).reduce((s,i) => s + (i.ipBenefit || (i.cover / 12) || 0), 0);
   const manualTPD  = parseFloat(document.getElementById('li-' + pfx + '-exist-tpd')?.value) || 0;
   const manualIPmo = parseFloat(document.getElementById('li-' + pfx + '-exist-ip')?.value)  || 0;
   const existTPD   = manualTPD > 0 ? manualTPD : polTPD;
@@ -554,14 +562,14 @@ function renderInsurance(){
 // Joint policies count toward both individuals.
 function _insCoverForPerson(pfx, type) {
   return INS
-    .filter(p => p.type === type && (p.covered === pfx || p.covered === 'joint'))
+    .filter(p => p.type === type && insCovers(p, pfx))
     .reduce((s, p) => s + (p.cover || 0), 0);
 }
 
 // IP is monthly benefit, not lump sum — sum ipBenefit across matching policies
 function _insIPMonthlyForPerson(pfx) {
   return INS
-    .filter(p => p.type === 'Income Protection' && (p.covered === pfx || p.covered === 'joint'))
+    .filter(p => p.type === 'Income Protection' && insCovers(p, pfx))
     .reduce((s, p) => s + (p.ipBenefit || (p.cover / 12) || 0), 0);
 }
 
@@ -715,6 +723,20 @@ function renderInsCoverageChart() {
 // ══════════════════════════════════════════════════════════════
 let superChart=null;
 
+// Super guarantee rate. It has been 12% since 1 July 2025. Kelda's old default was 11.5%,
+// and the box saved that default even when it wasn't changed, so 11.5 reads as 12.
+var SUPER_SG_DEFAULT = 12;
+function superSgRate(d) {
+  var v = Number(d && d.sgc);
+  return (!v || v === 11.5) ? SUPER_SG_DEFAULT : v;
+}
+// Concessional contributions (the guarantee and extra before-tax contributions) are
+// taxed 15% as they go into the fund. Projections used to add them untaxed.
+var SUPER_CONTRIB_TAX = 0.15;
+function superNetContrib(salary, d) {
+  return (salary * superSgRate(d) / 100 + (Number(d && d.extra) || 0)) * (1 - SUPER_CONTRIB_TAX);
+}
+
 function projectSuper(d){
   const yrs=Math.max(0,(d.retire||67)-(d.age||40));
   const r=((d.ret||7)-(d.fees||0.8))/100;
@@ -722,7 +744,7 @@ function projectSuper(d){
   let bal=d.balance||0,sal=d.salary||0,cumInfl=1;
   const rows=[{age:d.age,nominal:bal,real:bal}];
   for(let y=1;y<=yrs;y++){
-    const contrib=sal*(d.sgc||11.5)/100+(d.extra||0);
+    const contrib=superNetContrib(sal,d);
     bal=bal*(1+r)+contrib;sal*=1.03;cumInfl*=(1+infl);
     rows.push({age:(d.age||40)+y,nominal:bal,real:bal/cumInfl});
   }
@@ -749,7 +771,7 @@ function showSuperResults(){
     // Use lifecycle projection for profile 1, standard for profile 2
     const rows=projectSuper(d);
     const final=rows[rows.length-1];
-    const sgcAmt=(d.salary||0)*(d.sgc||11.5)/100;
+    const sgcAmt=(d.salary||0)*superSgRate(d)/100;
     const methodNote='Standard projection';
     el.innerHTML=`<div class="sp-proj">
       <div class="sp-proj-age">At age ${d.retire}</div>
@@ -856,8 +878,8 @@ function calcLifeNeeds() {
     // Manual override values for display in TPD/IP detail
     const manualTPD  = parseFloat(document.getElementById('li-'+p+'-exist-tpd')?.value) || 0;
     const manualIPmo = parseFloat(document.getElementById('li-'+p+'-exist-ip')?.value)  || 0;
-    const polIPmthly = INS.filter(i=>i.type==='Income Protection'&&(i.covered===p||i.covered==='joint')).reduce((s,i)=>s+(i.ipBenefit||(i.cover/12)||0),0);
-    const polTPD     = INS.filter(i=>i.type==='TPD'&&(i.covered===p||i.covered==='joint')).reduce((s,i)=>s+(i.cover||0),0);
+    const polIPmthly = INS.filter(i=>i.type==='Income Protection'&&insCovers(i, p)).reduce((s,i)=>s+(i.ipBenefit||(i.cover/12)||0),0);
+    const polTPD     = INS.filter(i=>i.type==='TPD'&&insCovers(i, p)).reduce((s,i)=>s+(i.cover||0),0);
 
     const tone = p === 'b' ? 'tone-pink' : 'tone-purple';
 
@@ -989,7 +1011,7 @@ function renderD293Section() {
         + '<div class="d293-body d293-body--empty">Enter salary in the Superannuation tab to calculate.</div></div>';
     }
 
-    const r = calcDiv293(p.d.salary, p.d.sgc || 11.5, p.d.extra || 0);
+    const r = calcDiv293(p.d.salary, superSgRate(p.d), p.d.extra || 0);
 
     // Super growth impact: if $d293Tax is paid from super, how much less at retirement
     const age     = p.d.age     || (p.key === 'b' ? 40 : 38);
@@ -1012,7 +1034,7 @@ function renderD293Section() {
       + badge + '</div>'
       + '<div class="d293-body">'
       + '<div class="d293-row"><span class="d293-k">Annual Salary</span><span class="d293-v">' + fmt(r.salary) + '</span></div>'
-      + '<div class="d293-row"><span class="d293-k">SGC Contributions (' + (p.d.sgc||11.5) + '%)</span><span class="d293-v">' + fmt(r.sgcAmt) + '</span></div>'
+      + '<div class="d293-row"><span class="d293-k">SGC Contributions (' + superSgRate(p.d) + '%)</span><span class="d293-v">' + fmt(r.sgcAmt) + '</span></div>'
       + (r.extraConc > 0 ? '<div class="d293-row"><span class="d293-k">Extra Concessional</span><span class="d293-v">' + fmt(r.extraConc) + '</span></div>' : '')
       + '<div class="d293-row"><span class="d293-k">Total Concessional</span><span class="d293-v">' + fmt(r.totalConc) + (r.capHit ? ' <span class="d293-cap">(cap)</span>' : '') + '</span></div>'
       + '<div class="d293-row"><span class="d293-k">Income Test Total</span><span class="d293-v">' + fmt(r.incomeTest) + '</span></div>'

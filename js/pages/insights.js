@@ -390,7 +390,7 @@ function insRenderCashFlowChart() {
   } else {
     for (let i = 5; i >= 0; i--) {
       const d = new Date(insYear, insMonth - 1 - i, 1);
-      months.push(d.toISOString().slice(0, 7));
+      months.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'));
     }
     labelTitle = 'Last 6 months ending ' + insPeriodLabel();
   }

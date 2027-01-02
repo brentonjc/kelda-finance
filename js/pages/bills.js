@@ -455,6 +455,9 @@ function blEnsureBillsReady() {
 
 // ── Annual bill buffer ─────────────────────────────────────────
 function blAnnualBuffer(bill) {
+  // A bill that may have ended needs nothing set aside. Its due date has also passed,
+  // which used to put the whole yearly amount into a single month.
+  if (blMayHaveEnded(bill)) return 0;
   var months = Math.max(1, blMonthsBetween(today(), bill.nextDueDate));
   return (Number(bill.amount) || 0) / months;
 }
@@ -466,7 +469,7 @@ function blTotalAnnualBuffer() {
 // ── Occurrence projection (for the cash-demand chart / KPIs) ──
 function blProjectOccurrences(bill, horizonDays) {
   var occs = [];
-  if (!bill.nextDueDate) return occs;
+  if (!bill.nextDueDate || blMayHaveEnded(bill)) return occs;
   var endDate = blAddDays(today(), horizonDays);
   var d = bill.nextDueDate;
   var guard = 0;
@@ -1296,7 +1299,7 @@ function blRenderAnnualSpotlight() {
   var card = document.getElementById('bl-annual-card');
   var el = document.getElementById('bl-annual-list');
   if (!card || !el) return;
-  var annual = blConfirmed().filter(function(b){ return b.isAnnual || b.frequency === 'annual'; })
+  var annual = blConfirmed().filter(function(b){ return (b.isAnnual || b.frequency === 'annual') && !blMayHaveEnded(b); })
     .sort(function(a,b){ return (a.nextDueDate||'') < (b.nextDueDate||'') ? -1 : 1; });
   if (!annual.length) { card.style.display = 'none'; return; }
   card.style.display = '';
@@ -1566,6 +1569,9 @@ function blOccurrenceAmount(bill, ds) {
 function blOccurrencesInRange(bill, startStr, endStr) {
   var occs = [];
   if (!bill.nextDueDate || !bill.frequency) return occs;
+  // A bill that may have ended is not projected past its last charge, so it stops
+  // counting in the calendar, charts and totals on this page, as on the Dashboard.
+  if (blMayHaveEnded(bill) && bill.lastSeenDate < endStr) endStr = bill.lastSeenDate;
   var d = bill.nextDueDate, guard = 0;
   while (d > startStr && guard < 500) {
     var prev = blAddInterval(d, bill.frequency, -1);
