@@ -2,7 +2,7 @@
 // Network-first strategy: always fetches fresh code, falls back to the saved copy when
 // offline or when the host serves something that isn't Kelda (an error or a paused-site page).
 
-const CACHE = 'kelda-finance-v91';
+const CACHE = 'kelda-finance-v92';
 
 const SHELL = [
   './',

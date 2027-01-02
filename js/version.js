@@ -27,11 +27,31 @@
 //  Writing guide: docs/specs/whats-new.md §6.
 // ═══════════════════════════════════════════════════════════════
 
-var APP_VERSION = '2.18.0';
+var APP_VERSION = '2.19.0';
 
 // Newest first. `date` is ISO YYYY-MM-DD. `notes` is a short list
 // of human-readable highlights shown in the Settings history.
 var APP_CHANGELOG = [
+  {
+    version: '2.19.0',
+    date: '2027-01-02',
+    title: 'A simpler start',
+    headline: 'Setting up Kelda now takes four short screens',
+    highlight: false,
+    benefits: [
+      'New people choose a name, a PIN and their first bank file, then land on a Home with figures',
+      'Setting the PIN signs you in, with no second PIN entry',
+      'A short setup card on Home points to importing, sorting and a yearly budget',
+    ],
+    notes: [
+      'The welcome screen shows an illustration of Kelda’s Home',
+      'The plan picker, account naming, mortgage and asset questions and the recap screen are gone from setup',
+      'The “Welcome back” screen after each sign-in is gone; a backup reminder now appears on Home instead',
+      'Quick Start no longer opens by itself, and is still in the menu',
+      'The Forgot PIN text now says plainly that the PIN locks the screen and the data isn’t encrypted',
+      'Re-run setup in Settings no longer changes your accounts',
+    ],
+  },
   {
     version: '2.18.0',
     date: '2027-01-02',
