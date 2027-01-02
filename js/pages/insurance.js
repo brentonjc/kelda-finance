@@ -791,8 +791,10 @@ function superNetContrib(salary, d) {
 
 function projectSuper(d){
   const yrs=Math.max(0,(d.retire||67)-(d.age||40));
-  const r=((d.ret||7)-(d.fees||0.8))/100;
-  const infl=(d.inflation||2.5)/100;
+  // Empty fields arrive as 0 (calcSuper's g()), so 0 still means "use the default" here.
+  const SD=(typeof SUPER_DEFAULTS!=='undefined'?SUPER_DEFAULTS:{ret:7.7,fees:0.7,inflation:2.5});
+  const r=((d.ret||SD.ret)-(d.fees||SD.fees))/100;
+  const infl=(d.inflation||SD.inflation)/100;
   let bal=d.balance||0,sal=d.salary||0,cumInfl=1;
   const rows=[{age:d.age,nominal:bal,real:bal}];
   for(let y=1;y<=yrs;y++){
@@ -808,7 +810,7 @@ function calcSuper(){
   const oldB=nwSuperPerson('brenton'),oldS=nwSuperPerson('shelley');
   SUPER.b={balance:g('sb-balance'),age:g('sb-age'),retire:g('sb-retire'),salary:g('sb-salary'),
     sgc:g('sb-sgc'),extra:g('sb-extra'),inflation:g('sb-inflation'),
-    ret:g('sb-return')||7, fees:g('sb-fees')||0.8};
+    ret:g('sb-return')||(typeof SUPER_DEFAULTS!=='undefined'?SUPER_DEFAULTS:{ret:7.7,fees:0.7,inflation:2.5}).ret, fees:g('sb-fees')||(typeof SUPER_DEFAULTS!=='undefined'?SUPER_DEFAULTS:{ret:7.7,fees:0.7,inflation:2.5}).fees};
   SUPER.s={balance:g('ss-balance'),age:g('ss-age'),retire:g('ss-retire'),salary:g('ss-salary'),
     sgc:g('ss-sgc'),extra:g('ss-extra'),ret:g('ss-return'),fees:g('ss-fees'),inflation:g('ss-inflation')};
   save(K.superdata,SUPER);
@@ -828,7 +830,7 @@ function showSuperResults(){
     el.innerHTML=`<div class="sp-proj">
       <div class="sp-proj-age">At age ${esc(d.retire)}</div>
       <div class="sp-proj-val">${fmt(final.nominal)}</div>
-      <div class="sp-proj-sub">Real: ${fmt(final.real)} · Drawdown: ${fmt(final.nominal*.04/12)}/mo</div>
+      <div class="sp-proj-sub">Real: ${fmt(final.real)} · Drawdown: ${fmt(final.real*.04/12)}/mo in today’s dollars</div>
       <div class="sp-proj-note">${methodNote}</div></div>
       <div class="dr"><span class="dr-k">Annual SGC</span><span class="dr-v">${fmt(sgcAmt)}</span></div>
       <div class="dr"><span class="dr-k">Years to retire</span><span class="dr-v">${(d.retire||67)-(d.age||40)} yrs</span></div>`;
@@ -1070,7 +1072,7 @@ function renderD293Section() {
     const retire  = p.d.retire  || 67;
     const yrs     = Math.max(0, retire - age);
     const retRate = p.key === 'b' ? ((artLifecycleReturn(age).ret - artLifecycleReturn(age).fees) / 100)
-                                  : ((p.d.ret || 7) - (p.d.fees || 0.8)) / 100;
+                                  : ((p.d.ret || (typeof SUPER_DEFAULTS!=='undefined'?SUPER_DEFAULTS:{ret:7.7,fees:0.7,inflation:2.5}).ret) - (p.d.fees || (typeof SUPER_DEFAULTS!=='undefined'?SUPER_DEFAULTS:{ret:7.7,fees:0.7,inflation:2.5}).fees)) / 100;
     // FV of $d293Tax paid annually = d293Tax * ((1+r)^n - 1) / r
     const annualD293FV = r.d293Tax > 0 && yrs > 0 && retRate > 0
       ? r.d293Tax * (Math.pow(1 + retRate, yrs) - 1) / retRate

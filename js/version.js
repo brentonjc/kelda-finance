@@ -27,11 +27,36 @@
 //  Writing guide: docs/specs/whats-new.md §6.
 // ═══════════════════════════════════════════════════════════════
 
-var APP_VERSION = '2.15.1';
+var APP_VERSION = '2.15.2';
 
 // Newest first. `date` is ISO YYYY-MM-DD. `notes` is a short list
 // of human-readable highlights shown in the Settings history.
 var APP_CHANGELOG = [
+  {
+    version: '2.15.2',
+    date: '2027-01-02',
+    title: 'The rest of the figure fixes',
+    headline: 'Figures now agree across every page',
+    highlight: true,
+    benefits: [
+      'Net worth, debts, goals and bank account figures use the right balances, dates and signs',
+      'Imported accounts show their names, and deleting things no longer leaves parts behind',
+      'Borrowing Power splits income by type and person, with this year’s HELP repayment rates',
+    ],
+    notes: [
+      'The classic dashboard pro-rates budgets like the Budget page, and no longer adds debts to total assets',
+      'Net worth shows investments as their own row and the offset account once',
+      'The monthly CSV export leaves out transfers, and imported bank accounts match your accounts by name',
+      'Deleting a transaction removes its transfer pair, and deleted built-in rules stay deleted',
+      'Deleting a subcategory can be undone, and deleting a category removes its rules',
+      'Goals use a 6-month pace and say when a balance is old; editing a past month keeps that month’s date',
+      'Debt labels show icons, payoff dates count the offset, and debt to income uses whole months',
+      'Insurance remembers the needs analysis and lets you set each person’s share of the mortgage',
+      'Top Holdings groups purchases of the same investment',
+      'Super records a history point when you finish editing, and the drawdown is in today’s dollars',
+      'Graphs labels, year comparisons, zero values on Mortgage, Tax for one person and Quick Start ticks are fixed',
+    ],
+  },
   {
     version: '2.15.1',
     date: '2027-01-02',
