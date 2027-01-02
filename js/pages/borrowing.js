@@ -69,33 +69,56 @@ function bcEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){re
 // (TX, MORTGAGE, LIABILITIES, INS, computeCurrentNetWorth …).
 // This is what "sync with the app financial information" means.
 // ══════════════════════════════════════════════════════════════
+// Write a figure read from the app, unless you've changed it since the last sync.
+// Kelda remembers what each sync wrote; a saved value that differs from that is yours,
+// and is kept. Before, every open overwrote your corrections.
+var bcKept = [];
+function bcSetSynced(field, val) {
+  var last = bcST._synced || (bcST._synced = {});
+  var cur = bcST[field];
+  var edited = cur !== undefined && cur !== null && cur !== '' && last[field] !== undefined && String(cur) !== String(last[field]);
+  if (edited) { bcKept.push(field); return false; }
+  bcST[field] = val; last[field] = val;
+  return true;
+}
+
+// The first day of the month n months before this one, as YYYY-MM-01 in local time.
+function bcMonthStart(now, back) {
+  var d = new Date(now.getFullYear(), now.getMonth() - back, 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-01';
+}
+
 function bcSync() {
   bcImportLog = [];
+  bcKept = [];
   var imported = {};
   var now = new Date();
+  // Averages use whole months only: this month is left out, because it isn't over.
+  // Before, the 12-month window could hold 13 months and the 3-month one about 4.
+  var thisMonthStart = bcMonthStart(now, 0);
 
   // ---- INCOME — last 12 months of income transactions, split by person ----
   var txAll = (typeof TX !== 'undefined' && Array.isArray(TX)) ? TX : [];
-  var twelveAgo = new Date(now.getFullYear()-1, now.getMonth(), 1);
+  var twelveAgo = bcMonthStart(now, 12);
   var b1Inc=0, b2Inc=0, rentInc=0;
   txAll.forEach(function(t){
     if(t.type!=='income') return;
     if(bcIsTransfer(t)) return;                        // internal transfers are NOT income
-    var d; try { d = new Date(t.date); } catch(e){ return; }
-    if(!(d >= twelveAgo)) return;
+    var ds = String(t.date || '').slice(0, 10);
+    if(!(ds >= twelveAgo && ds < thisMonthStart)) return;
     var amt = Math.abs(parseFloat(t.amount)||0);
     // Rent tagged Investment Property is rental income (lenders shade it), not salary
     if((t.catId||'')==='investment_property'){ rentInc+=amt; return; }
     var p = (t.person||'').toLowerCase();
     if(p==='shelley'||p==='b2'||p==='person2') b2Inc+=amt; else b1Inc+=amt;
   });
-  if(b1Inc>0){ bcST['bc_b1_salary']=Math.round(b1Inc); imported['bc_b1_salary']={val:Math.round(b1Inc),src:'transactions (12-mo)'}; }
-  if(b2Inc>0){ bcST['bc_b2_salary']=Math.round(b2Inc); imported['bc_b2_salary']={val:Math.round(b2Inc),src:'transactions (12-mo)'}; }
+  if(b1Inc>0 && bcSetSynced('bc_b1_salary',Math.round(b1Inc))){ imported['bc_b1_salary']={val:Math.round(b1Inc),src:'transactions (12-mo)'}; }
+  if(b2Inc>0 && bcSetSynced('bc_b2_salary',Math.round(b2Inc))){ imported['bc_b2_salary']={val:Math.round(b2Inc),src:'transactions (12-mo)'}; }
   if(b1Inc>0||b2Inc>0){
     bcImportLog.push({type:'success',msg:'Imported income from transactions: '+bcFmt(b1Inc)+' / '+bcFmt(b2Inc)+' (annual, last 12 months)'});
   }
-  if(rentInc>0){
-    bcST['bc_rental_income']=Math.round(rentInc); imported['bc_rental_income']={val:Math.round(rentInc),src:'transactions (12-mo)'};
+  if(rentInc>0 && bcSetSynced('bc_rental_income',Math.round(rentInc))){
+    imported['bc_rental_income']={val:Math.round(rentInc),src:'transactions (12-mo)'};
     bcImportLog.push({type:'success',msg:'Imported rental income: '+bcFmt(rentInc)+' (Investment Property, last 12 months)'});
   }
   // Borrower names from the app's profiles
@@ -105,7 +128,7 @@ function bcSync() {
   }
 
   // ---- EXPENSES — 3-month average, mapped from app categories → HEM buckets ----
-  var threeAgo = new Date(now.getFullYear(), now.getMonth()-3, 1);
+  var threeAgo = bcMonthStart(now, 3);
   var bucket = { groceries:0,utilities:0,comms:0,transport:0,personal:0,dining:0,
                  entertainment:0,clothing:0,alcohol:0,childcare:0,subs:0,insurance:0,
                  kids_clothing:0,other:0 };
@@ -115,8 +138,8 @@ function bcSync() {
   txAll.forEach(function(t){
     if(t.type!=='expense') return;
     if(bcIsTransfer(t)) return;                        // internal transfers are NOT spending
-    var d; try { d = new Date(t.date); } catch(e){ return; }
-    if(!(d >= threeAgo)) return;
+    var ds = String(t.date || '').slice(0, 10);
+    if(!(ds >= threeAgo && ds < thisMonthStart)) return;
     var amt = Math.abs(parseFloat(t.amount)||0);
     if(!amt) return;
     var cid  = (t.catId||'').toLowerCase();
@@ -138,7 +161,7 @@ function bcSync() {
     // The sync OWNS these fields — always write the computed value (including 0)
     // so the calculator reflects current app data and never keeps a stale figure
     // when a category drops to zero. Only >0 gets the "imported" badge/count.
-    bcST[field]=val;
+    if(!bcSetSynced(field,val)) return;
     if(val>0){ imported[field]={val:val,src:'transactions (3-mo avg)'}; expCount++; }
   });
   if(expCount>0){
@@ -153,7 +176,7 @@ function bcSync() {
   try {
     if(typeof INS!=='undefined' && Array.isArray(INS) && INS.length && typeof insToAnnual==='function'){
       var insMo = INS.reduce(function(s,p){ return s + insToAnnual(parseFloat(p.prem)||0, p.freq)/12; }, 0);
-      if(insMo>0){ bcST['bc_exp_insurance']=Math.round(insMo); imported['bc_exp_insurance']={val:Math.round(insMo),src:'Insurance page'};
+      if(insMo>0 && bcSetSynced('bc_exp_insurance',Math.round(insMo))){ imported['bc_exp_insurance']={val:Math.round(insMo),src:'Insurance page'};
         bcImportLog.push({type:'success',msg:'Imported insurance premiums: '+bcFmt(insMo)+'/mo from the Insurance page'}); }
     }
   } catch(e){}
@@ -161,10 +184,10 @@ function bcSync() {
   // ---- ASSETS & LIABILITIES — from the app's net-worth engine ----
   var nw = (typeof computeCurrentNetWorth==='function') ? computeCurrentNetWorth() : null;
   if(nw){
-    if(nw.bank>0){ bcST['bc_a_cash']=Math.round(nw.bank); imported['bc_a_cash']={val:Math.round(nw.bank),src:'Bank Accounts'};
+    if(nw.bank>0 && bcSetSynced('bc_a_cash',Math.round(nw.bank))){ imported['bc_a_cash']={val:Math.round(nw.bank),src:'Bank Accounts'};
       bcImportLog.push({type:'success',msg:'Imported cash & savings: '+bcFmt(nw.bank)+' from Bank Accounts'}); }
-    if(nw.super_>0){ bcST['bc_a_super']=Math.round(nw.super_); imported['bc_a_super']={val:Math.round(nw.super_),src:'Super'}; }
-    if(nw.equities>0){ bcST['bc_a_shares']=Math.round(nw.equities); imported['bc_a_shares']={val:Math.round(nw.equities),src:'Investments'}; }
+    if(nw.super_>0 && bcSetSynced('bc_a_super',Math.round(nw.super_))){ imported['bc_a_super']={val:Math.round(nw.super_),src:'Super'}; }
+    if(nw.equities>0 && bcSetSynced('bc_a_shares',Math.round(nw.equities))){ imported['bc_a_shares']={val:Math.round(nw.equities),src:'Investments'}; }
   }
 
   // ---- PROPERTY + EXISTING MORTGAGES — from Mortgages page ----
@@ -212,6 +235,10 @@ function bcSync() {
 
   // ---- Loan default: seed the assessment rate from an existing mortgage ----
   if(!bcST['bc_interest_rate'] && bcMorts.length && bcMorts[0].rate>0){ bcST['bc_interest_rate']=bcMorts[0].rate; }
+
+  if(bcKept.length){
+    bcImportLog.push({type:'info',msg:'Kept '+bcKept.length+' figure'+(bcKept.length===1?'':'s')+' you changed. Clear a box to bring back the figure from your data'});
+  }
 
   if(Object.keys(imported).length===0){
     bcImportLog.push({type:'warning',msg:'No data found yet. This calculator works best once you have transactions, accounts, mortgage and liabilities entered in the app.'});

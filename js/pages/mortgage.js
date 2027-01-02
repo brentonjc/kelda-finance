@@ -33,6 +33,13 @@ function _mortgageEnsureProps() {
   return MORTGAGE.properties;
 }
 
+// The offset simulator, paydown chart and rate tools read the property on screen. They
+// used to read MORTGAGE's flat fields, which only ever hold property 1.
+function _mortgageToolsReady() {
+  var m = _mortgageActiveProp();
+  return !!(m && m.balance && m.rate && m.years);
+}
+
 function _mortgageActiveProp() {
   var props = _mortgageEnsureProps();
   if (_mortgagePropIdx >= props.length) _mortgagePropIdx = 0;
@@ -226,6 +233,7 @@ function _mortgageSyncLinkedLiabilities() {
     liab.balance = Number(p.balance) || 0;
     liab.rate    = Number(p.rate)    || liab.rate;
     if (p.years && !liab.termMonths) liab.termMonths = (Number(p.years) || 0) * 12;
+    if (!(Number(liab.payment) > 0)) liab.payment = mortgageMonthlyPayment(p);
     liabChanged = true;
   });
 
@@ -263,6 +271,16 @@ function _mortgageHoldDuration(dateStr) {
   if (mos < 0) { yrs--; mos += 12; }
   if (yrs === 0) return mos + ' mo';
   return mos === 0 ? yrs + ' yr' : yrs + ' yr ' + mos + ' mo';
+}
+
+// The contractual monthly repayment for a property's loan, used when a mortgage is
+// linked to Liabilities. Before, a linked mortgage was saved with a $0 payment, so it
+// dropped out of monthly payments, debt to income and Borrowing Power.
+function mortgageMonthlyPayment(p){
+  var bal=Number(p&&p.balance)||0, rate=Number(p&&p.rate)||0, yrs=Number(p&&p.years)||0;
+  if(!bal||!rate)return 0;
+  if(p.reptype==='io')return Math.round(bal*rate/100/12*100)/100;
+  return yrs?Math.round(calcRepayment(bal,rate,yrs)*100)/100:0;
 }
 
 function calcRepayment(principal,rate,years){
@@ -316,7 +334,7 @@ function saveMortgage(){
         rate: p.rate || 0,
         rateType: 'variable',
         fixedExpiry: null,
-        payment: 0,
+        payment: mortgageMonthlyPayment(p),
         dueDay: 1,
         termMonths: (p.years || 0) * 12 || null,
         creditLimit: null,
@@ -360,7 +378,7 @@ function syncOffsetSlider(){
   const v=parseFloat(document.getElementById('m-offset').value)||0;
   const sl=document.getElementById('offset-slider');
   if(sl){sl.value=v;}
-  if(MORTGAGE.balance&&MORTGAGE.rate&&MORTGAGE.years)runOffsetSim(v);
+  if(_mortgageToolsReady())runOffsetSim(v);
 }
 
 function getLatestCTOffset(){
@@ -378,7 +396,7 @@ function syncOffsetToMortgage(){
   if(el)el.value=balance;
   updateCTOffsetBanner(balance,month);
   // Re-run simulations if mortgage data exists
-  if(MORTGAGE.balance&&MORTGAGE.rate&&MORTGAGE.years){
+  if(_mortgageToolsReady()){
     syncOffsetSlider();
     renderPaydownChart();
   }
@@ -510,14 +528,14 @@ function renderMortgage(){
   const{balance:ctOff,month:ctOffMonth}=getLatestCTOffset();
   updateCTOffsetBanner(ctOff,ctOffMonth);
   const offEl=document.getElementById('m-offset');
-  if(ctOff>0&&offEl&&(!offEl.value||parseFloat(offEl.value)===0)){
+  if(ctOff>0&&_mortgagePropIdx===0&&offEl&&(!offEl.value||parseFloat(offEl.value)===0)){
     offEl.value=ctOff;
     syncOffsetSlider();
   }
 }
 
 function runOffsetSim(offVal){
-  const m=MORTGAGE;if(!m.balance||!m.rate||!m.years)return;
+  const m=_mortgageActiveProp();if(!m.balance||!m.rate||!m.years)return;
   offVal=Math.max(0,Math.min(Number(offVal),m.balance));
   const isIO=m.reptype==='io';
   const r=m.rate/100/12;
@@ -606,7 +624,7 @@ function buildPaydownSchedule(balance, rate, years, offset, isIO){
 }
 
 function renderPaydownChart(){
-  const m=MORTGAGE;
+  const m=_mortgageActiveProp();
   const pdCard=document.getElementById('mortgage-paydown-card');
   if(!m.balance||!m.rate||!m.years){if(pdCard)pdCard.style.display='none';return;}
   if(pdCard)pdCard.style.display='block';
@@ -689,7 +707,7 @@ function renderPaydownChart(){
 // ══════════════════════════════════════════════════════════════
 
 function renderRateSensitivity(){
-  const m = MORTGAGE;
+  const m = _mortgageActiveProp();
   const card = document.getElementById('rate-sensitivity-card');
   if (!card) return;
   if (!m.balance || !m.rate || !m.years) { card.style.display = 'none'; return; }
@@ -715,7 +733,7 @@ function onRateSlider(val){
 }
 
 function updateRateImpact(simRate){
-  const m = MORTGAGE;
+  const m = _mortgageActiveProp();
   if (!m.balance || !m.rate || !m.years) return;
   simRate = parseFloat(simRate);
 
@@ -802,7 +820,7 @@ function updateRateImpact(simRate){
 }
 
 function buildRateTable(currentRate){
-  const m = MORTGAGE;
+  const m = _mortgageActiveProp();
   const isIO = m.reptype === 'io';
   // Use raw loan balance — sensitivity shows contractual repayments, not offset-adjusted
   const balance = m.balance;

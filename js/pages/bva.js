@@ -50,6 +50,18 @@ function bvaPeriodChanged() {
   renderBVA();
 }
 
+// How many months of budget a year view should count. A past year gets all 12; the
+// current year gets the months so far, with this month pro-rated by day. Before, the
+// current year's spending so far was set against a full 12 months of budget, so it
+// always looked under budget.
+function bvaBudgetMonths(year, now) {
+  now = now || new Date();
+  var y = now.getFullYear();
+  if (year !== y) return 12;
+  var dim = new Date(y, now.getMonth() + 1, 0).getDate();
+  return now.getMonth() + now.getDate() / dim;
+}
+
 function renderBVA() {
   migrateTxCategories();
   bvaRebuildMonthSelect();
@@ -80,10 +92,12 @@ function renderBVA() {
     actuals[id] = (actuals[id] || 0) + Number(t.amount);
   });
 
-  // Budget: monthly value from LBUDGETS; annual = ×12
+  // Budget: monthly value from LBUDGETS; a year view counts the months it covers
+  const yearMonths = isAnnual ? bvaBudgetMonths(bvaYear) : 1;
+  const toDate = isAnnual && yearMonths < 12;
   function getBudget(id) {
     const mo = LBUDGETS[id] || 0;
-    return isAnnual ? mo * 12 : mo;
+    return isAnnual ? Math.round(mo * yearMonths * 100) / 100 : mo;
   }
 
   const catIds = new Set([
@@ -127,9 +141,9 @@ function renderBVA() {
   const thBudget = document.getElementById('bva-th-budget');
   const thActual = document.getElementById('bva-th-actual');
   const thRemain = document.getElementById('bva-th-remain');
-  if (thBudget) thBudget.textContent = isAnnual ? 'Annual Budget' : 'Monthly Budget';
-  if (thActual) thActual.textContent = isAnnual ? 'YTD Actual' : 'Actual';
-  if (thRemain) thRemain.textContent = isAnnual ? 'YTD Remaining' : 'Remaining';
+  if (thBudget) thBudget.textContent = toDate ? 'Budget to Date' : isAnnual ? 'Annual Budget' : 'Monthly Budget';
+  if (thActual) thActual.textContent = toDate ? 'Spent to Date' : 'Actual';
+  if (thRemain) thRemain.textContent = toDate ? 'Left to Date' : 'Remaining';
 
   // Summary strip
   const sumEl = document.getElementById('bva-summary-strip');
@@ -137,8 +151,8 @@ function renderBVA() {
     const overCount = rows.filter(function(r) { return r.budget > 0 && r.actual > r.budget; }).length;
     const periodSub = isAnnual ? String(bvaYear) : monthLabel;
     sumEl.innerHTML = ''
-      + '<div class="stat stat-pink"><div class="sl">' + (isAnnual ? 'Annual Budget' : 'Monthly Budget') + '</div><div class="sv">' + (totalBudget ? fmt(totalBudget) : '—') + '</div><div class="ss">' + (isAnnual ? 'full year' : 'this month') + '</div></div>'
-      + '<div class="stat ' + (totalActual > totalBudget && totalBudget > 0 ? 'stat-rose' : 'stat-purple') + '"><div class="sl">' + (isAnnual ? 'YTD Spent' : 'Total Spent') + '</div><div class="sv">' + fmt(totalActual) + '</div><div class="ss">' + periodSub + '</div></div>'
+      + '<div class="stat stat-pink"><div class="sl">' + (toDate ? 'Budget to Date' : isAnnual ? 'Annual Budget' : 'Monthly Budget') + '</div><div class="sv">' + (totalBudget ? fmt(totalBudget) : '—') + '</div><div class="ss">' + (toDate ? yearMonths.toFixed(1) + ' of 12 months' : isAnnual ? 'full year' : 'this month') + '</div></div>'
+      + '<div class="stat ' + (totalActual > totalBudget && totalBudget > 0 ? 'stat-rose' : 'stat-purple') + '"><div class="sl">' + (toDate ? 'Spent to Date' : 'Total Spent') + '</div><div class="sv">' + fmt(totalActual) + '</div><div class="ss">' + periodSub + '</div></div>'
       + '<div class="stat ' + (totalRemain < 0 ? 'stat-rose' : 'stat-dark') + '"><div class="sl">Remaining</div><div class="sv">' + (totalBudget ? fmt(totalRemain) : '—') + '</div><div class="ss">' + (overCount ? overCount + ' over budget' : 'on track') + '</div></div>';
   }
 

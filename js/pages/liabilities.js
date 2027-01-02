@@ -125,9 +125,9 @@ function liabDTI() {
   if (!monthInc) {
     var total = 0, count = 0;
     for (var i = 1; i <= 3; i++) {
-      var d = new Date();
-      d.setMonth(d.getMonth() - i);
-      var m = d.toISOString().slice(0, 7);
+      var now = new Date();
+      var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      var m = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
       var inc = TX.filter(function(t) { return t.type === 'income' && t.date.startsWith(m); })
         .reduce(function(s, t) { return s + Number(t.amount); }, 0);
       if (inc > 0) { total += inc; count++; }

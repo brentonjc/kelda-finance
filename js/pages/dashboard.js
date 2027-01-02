@@ -217,7 +217,8 @@ function generateNudges() {
   // Rule 4: Bill due soon
   if (nudges.length < 3) {
     var soonBill = null;
-    var confirmedBills = (typeof BILLS !== 'undefined' ? BILLS : []).filter(function(b){ return b.status === 'confirmed' && b.nextDueDate; });
+    var endedBill = (typeof blMayHaveEnded === 'function') ? blMayHaveEnded : function(){ return false; };
+    var confirmedBills = (typeof BILLS !== 'undefined' ? BILLS : []).filter(function(b){ return b.status === 'confirmed' && b.nextDueDate && !endedBill(b); });
     for (var bli = 0; bli < confirmedBills.length; bli++) {
       var b = confirmedBills[bli];
       var daysUntil = _dbDaysDiff(b.nextDueDate);

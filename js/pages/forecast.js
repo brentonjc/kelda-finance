@@ -85,6 +85,11 @@ function fc2BuildBaseline() {
   var proxies  = linked ? fc2BuildActualsMap(linked) : actuals;
   var allNets  = Object.values(proxies).map(function(v) { return v.net; });
   var avgNet   = allNets.length ? allNets.reduce(function(s,v){return s+v;},0) / allNets.length : 0;
+  // Average money in and out, for months with no same-month-last-year figures. Before,
+  // these were made up from the average net (net x 1.3 in, net x 0.3 out).
+  var proxyVals = Object.values(proxies);
+  var avgInc   = proxyVals.length ? proxyVals.reduce(function(s,v){return s+v.income;},0) / proxyVals.length : 0;
+  var avgExp   = proxyVals.length ? proxyVals.reduce(function(s,v){return s+v.expenses;},0) / proxyVals.length : 0;
 
   // Last fully-completed month = one month before current month
   var now        = new Date();
@@ -114,9 +119,9 @@ function fc2BuildBaseline() {
       var pyYM      = fc2PriorYear(ym);
       var pyData    = proxies[pyYM];
       var isProxy   = !pyData;
-      var baseline  = pyData ? pyData.net : avgNet;
-      var inc       = pyData ? pyData.income   : (avgNet >= 0 ? avgNet + Math.abs(avgNet)*0.3 : 0);
-      var exp       = pyData ? pyData.expenses : Math.abs(avgNet >= 0 ? avgNet*0.3 : avgNet);
+      var baseline  = pyData ? pyData.net : avgInc - avgExp;
+      var inc       = pyData ? pyData.income   : avgInc;
+      var exp       = pyData ? pyData.expenses : avgExp;
 
       months.push({
         month:       ym,
@@ -272,6 +277,14 @@ function fc2RenderKPIs(months) {
   var worstNet  = fcastNets.length ? Math.min.apply(null, fcastNets) : 0;
   var worstM    = months.filter(function(m){ return m.isForecast && m.net === worstNet; })[0];
   var yearEnd   = months.reduce(function(s,m){ return s + m.net; }, 0);
+  // The 12 monthly nets are a change, not a balance. Add today's bank balance when Kelda
+  // has one, and label the figure as a change when it doesn't.
+  var rawBal    = fc2Load(FC_BAL_KEY);
+  var startBal  = Number(rawBal);
+  var hasBal    = rawBal !== null && rawBal !== '' && isFinite(startBal);
+  var endLabel  = hasBal ? 'Projected Cash in 12 Months' : 'Net Change Over 12 Months';
+  var endVal    = hasBal ? startBal + yearEnd : yearEnd;
+  var endSub    = hasBal ? 'bank balance ' + fmt(startBal) + (yearEnd >= 0 ? ' + ' : ' − ') + fmt(Math.abs(yearEnd)) + ' net' : 'money in minus money out';
 
   var worstTone = worstNet < 0 ? 'tone-danger' : (avgMonthly > 0 && worstNet < avgMonthly * 0.2 ? 'tone-amber' : 'tone-green');
 
@@ -296,9 +309,9 @@ function fc2RenderKPIs(months) {
     + '</div>'
 
     + '<div class="fc2-kpi">'
-    + '<div class="fc2-kpi-label">Projected Year-End Net</div>'
-    + '<div class="fc2-kpi-val ' + (yearEnd >= 0 ? 'tone-green' : 'tone-danger') + '">' + fmt(yearEnd) + '</div>'
-    + '<div class="fc2-kpi-sub">sum of all 12 months</div>'
+    + '<div class="fc2-kpi-label">' + endLabel + '</div>'
+    + '<div class="fc2-kpi-val ' + (endVal >= 0 ? 'tone-green' : 'tone-danger') + '">' + fmt(endVal) + '</div>'
+    + '<div class="fc2-kpi-sub">' + endSub + '</div>'
     + '</div>';
 }
 

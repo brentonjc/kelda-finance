@@ -394,20 +394,31 @@ function ctRenderChart(){
 
 function ctGoalStatus(){
   const el=document.getElementById('ct-goal-status');if(!el)return;
-  const {goalAmt,goalFreq}=CTCFG;
+  const {goalAmt,goalFreq,goalStart}=CTCFG;
   if(!goalAmt){el.textContent='Set a target to see progress';return;}
   const months=ctAllMonths();if(!months.length){el.textContent='';return;}
+  // Measure against the same goal line the chart draws: it starts at the balance in the
+  // start month and rises by the monthly target. Before, the yearly target was compared
+  // with the whole balance, so a large balance showed "Goal reached" on day one.
+  const mTarget=goalFreq==='annual'?goalAmt/12:goalAmt;
+  const startM=goalStart&&months.includes(goalStart)?goalStart:months[0];
+  const startIdx=months.indexOf(startM);
   const lm=months[months.length-1];
+  const elapsed=months.length-1-startIdx;
+  const startBal=ctBankTotal(startM);
   const combined=ctBankTotal(lm);
-  const annualTarget=goalFreq==='annual'?goalAmt:goalAmt*12;
-  const gap=annualTarget-combined;
-  if(gap<=0){el.innerHTML='<span class="ct-goal-ok">'+ICON('circle-check-filled')+' Goal reached! '+fmt(combined)+'</span>';return;}
+  const saved=combined-startBal;
+  const planned=elapsed*mTarget;
+  const since=new Date(startM+'-02').toLocaleString('en-AU',{month:'short',year:'numeric'});
+  if(elapsed<=0){el.innerHTML='<span class="ct-goal-gap">Goal line starts in '+since+'. Add next month’s balances to see progress</span>';return;}
+  const diff=saved-planned;
+  if(diff>=0){el.innerHTML='<span class="ct-goal-ok">'+ICON('circle-check-filled')+' On track: saved '+fmt(saved)+' since '+since+', '+fmt(diff)+' ahead of the goal line</span>';return;}
   const prevM=months.length>1?months[months.length-2]:null;
-  const prevCombined=prevM?ctBankTotal(prevM):0;
-  const mGrowth=prevM?(combined-prevCombined):0;
-  const eta=mGrowth>0?Math.ceil(gap/mGrowth):null;
-  const etaStr=eta?'· ETA ~'+(eta<12?eta+'mo':Math.round(eta/12*10)/10+'yrs'):'';
-  el.innerHTML=`<span class="ct-goal-gap">⬆ ${fmt(gap)} to go ${etaStr}</span>`;
+  const mGrowth=prevM?(combined-ctBankTotal(prevM)):0;
+  const gap=-diff;
+  const eta=mGrowth>mTarget?Math.ceil(gap/(mGrowth-mTarget)):null;
+  const etaStr=eta?' · back on the line in about '+(eta<12?eta+' mo':Math.round(eta/12*10)/10+' yrs')+' at last month’s pace':'';
+  el.innerHTML=`<span class="ct-goal-gap">Saved ${fmt(saved)} since ${since}, ${fmt(gap)} behind the goal line${etaStr}</span>`;
 }
 
 function ctRenderNet(){

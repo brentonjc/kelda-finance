@@ -27,11 +27,34 @@
 //  Writing guide: docs/specs/whats-new.md §6.
 // ═══════════════════════════════════════════════════════════════
 
-var APP_VERSION = '2.12.3';
+var APP_VERSION = '2.12.4';
 
 // Newest first. `date` is ISO YYYY-MM-DD. `notes` is a short list
 // of human-readable highlights shown in the Settings history.
 var APP_CHANGELOG = [
+  {
+    version: '2.12.4',
+    date: '2027-01-02',
+    title: 'Figures fixed across Kelda',
+    headline: 'See correct figures on Budget, Bills, Forecast, Super and more',
+    highlight: true,
+    benefits: [
+      'Budget for this year compares spending so far with the budget so far, not the whole year',
+      'Bills that may have ended no longer count on the Bills page, as on the Dashboard',
+      'Super projections use the 12% guarantee and take off 15% contributions tax',
+    ],
+    link: { page: 'bva', label: 'See your Budget' },
+    notes: [
+      'Dates now follow your own time zone. In Sydney, “today” was yesterday before about 10am, and Graphs and Transfers drew every month one month early',
+      'Resetting categories no longer wipes custom categories you add afterwards',
+      'Insurance counts policies for one person in the cover check, not only joint ones',
+      'Net worth names each debt by its type, such as Credit Card, instead of a code',
+      'The Bank Accounts goal is measured from the balance when the goal started, so a large balance no longer shows Goal reached straight away',
+      'Forecast months with no figures from last year use your average money in and out, and the last figure adds today’s bank balance when Kelda has one',
+      'The offset, paydown and rate tools use the property on screen, and a mortgage linked to Liabilities keeps its monthly repayment',
+      'Borrowing Power keeps figures you change and averages whole months only',
+    ],
+  },
   {
     version: '2.12.3',
     date: '2027-01-02',
