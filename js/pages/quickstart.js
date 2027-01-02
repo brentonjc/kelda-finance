@@ -78,14 +78,18 @@ function qsCheckAndAutoComplete() {
     changed = true;
   }
 
-  // Step 2: Any transaction categorised
-  if (!tasks['step-2-categorise'] && TX && TX.some(t => t.catId)) {
+  // Each check tests what its step asks you to do. Before, importing ticked steps 2, 3 and 6
+  // on its own: the import's automatic categories, Kelda's built-in rules and bills it
+  // detected counted as yours.
+
+  // Step 2: every transaction has a category (none left blank or "Other")
+  if (!tasks['step-2-categorise'] && qsAllCategorised()) {
     tasks['step-2-categorise'] = true;
     changed = true;
   }
 
-  // Step 3: Any rule created
-  if (!tasks['step-3-rules'] && LRULES && Object.keys(LRULES).length > 0) {
+  // Step 3: a rule you made or changed (built-in rules are seeded with userModified false)
+  if (!tasks['step-3-rules'] && LRULES && Object.keys(LRULES).some(function(k) { return LRULES[k] && LRULES[k].userModified !== false; })) {
     tasks['step-3-rules'] = true;
     changed = true;
   }
@@ -102,14 +106,15 @@ function qsCheckAndAutoComplete() {
     changed = true;
   }
 
-  // Step 6: Any bill added
-  if (!tasks['step-6-bills'] && BILLS && BILLS.length > 0) {
+  // Step 6: a bill you added, or a detected bill you confirmed (not one detected and
+  // confirmed automatically)
+  if (!tasks['step-6-bills'] && BILLS && BILLS.some(function(b) { return b && b.status === 'confirmed' && (b.source !== 'detected' || b._userConfirmed); })) {
     tasks['step-6-bills'] = true;
     changed = true;
   }
 
-  // Step 7: Any budget set
-  if (!tasks['step-7-budget'] && LBUDGETS && Object.keys(LBUDGETS).length > 0) {
+  // Step 7: a budget above $0 for any category (the yearly budgets, which may start next month)
+  if (!tasks['step-7-budget'] && qsHasBudget()) {
     tasks['step-7-budget'] = true;
     changed = true;
   }
@@ -128,6 +133,22 @@ function qsCheckAndAutoComplete() {
 
     save(K.quickstart, data);
   }
+}
+
+// Step 2's check: at least one transaction, and each has a category that exists and isn't "Other"
+function qsAllCategorised() {
+  if (!TX || !TX.length) return false;
+  var known = {};
+  (typeof LCATS !== 'undefined' ? LCATS : []).forEach(function(c) { known[c.id] = true; });
+  return TX.every(function(t) { return t.catId && t.catId !== 'other' && known[t.catId]; });
+}
+// Step 7's check
+function qsHasBudget() {
+  if (typeof kcBudgets === 'function') {
+    var b = kcBudgets() || {};
+    if (Object.keys(b).some(function(id) { return (b[id] || []).some(function(v) { return Number(v.annual) > 0; }); })) return true;
+  }
+  return !!(LBUDGETS && Object.keys(LBUDGETS).some(function(id) { return Number(LBUDGETS[id]) > 0; }));
 }
 
 // Reset guide progress

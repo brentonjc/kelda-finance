@@ -1263,8 +1263,10 @@ function blConfirmDetection(billId) {
   var b = BILLS.find(function(x){ return x.id === billId; });
   if (!b) return;
   b.status = 'confirmed';
+  b._userConfirmed = true;   // you confirmed it (Quick Start step 6), rather than detection alone
   blRecordBillAlias(b.merchantKey, b._rawSample || b.displayName);
   save(K.bills, BILLS);
+  if (typeof qsCheckAndAutoComplete === 'function') qsCheckAndAutoComplete();
   toast('✅ ' + (b.displayName||'Bill') + ' confirmed');
   blRenderReviewModal(); renderBills();
 }

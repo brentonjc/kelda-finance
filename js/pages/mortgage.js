@@ -123,16 +123,19 @@ function _mortgageSaveActive() {
   var p = props[_mortgagePropIdx];
   var before = { homeValue: p.homeValue, balance: p.balance };
   var g = function(id) { var e = document.getElementById(id); return e ? e.value : ''; };
-  p.balance       = parseFloat(g('m-balance'))        || p.balance;
-  p.original      = parseFloat(g('m-original'))       || p.original;
-  p.rate          = parseFloat(g('m-rate'))            || p.rate;
-  p.years         = parseInt(g('m-years'))             || p.years;
-  p.homeValue     = parseFloat(g('m-homevalue'))       || p.homeValue;
+  // A number typed in the box, 0 included; an empty box keeps what's saved. Before,
+  // `value || saved` meant a 0 (say, a paid-off balance) went back to the old figure.
+  var n = function(id, prev, parse) { var v = (parse || parseFloat)(g(id)); return isNaN(v) ? prev : v; };
+  p.balance       = n('m-balance', p.balance);
+  p.original      = n('m-original', p.original);
+  p.rate          = n('m-rate', p.rate);
+  p.years         = n('m-years', p.years, parseInt);
+  p.homeValue     = n('m-homevalue', p.homeValue);
   p.reptype       = g('m-reptype')                     || p.reptype;
-  p.offset        = parseFloat(g('m-offset'))          || p.offset;
+  p.offset        = n('m-offset', p.offset);
   p.offsetName    = g('m-offset-name')                 || p.offsetName;
   p.acquiredDate  = g('m-acquired')                    || p.acquiredDate;
-  p.purchasePrice = parseFloat(g('m-purchase-price'))  || p.purchasePrice;
+  p.purchasePrice = n('m-purchase-price', p.purchasePrice);
   var linkedEl    = document.getElementById('m-linked-liability');
   if (linkedEl) {
     var val = linkedEl.value;

@@ -395,6 +395,11 @@ function insRenderCashFlowChart() {
     labelTitle = 'Last 6 months ending ' + insPeriodLabel();
   }
 
+  // The label says what the chart holds: 6 months, or the 12 months of a year. Set it before
+  // drawing so the page's placeholder ("Last 12 Months") never stays over a 6-month chart.
+  const lbl = canvas.closest('.card')?.querySelector('.section-label');
+  if (lbl) lbl.textContent = 'Cash Flow — ' + labelTitle;
+
   const labels   = months.map(m => new Date(m + '-02').toLocaleString('en-AU', { month: 'short', year: '2-digit' }));
   const incData  = months.map(m => activeTX().filter(t => t.type === 'income'  && t.date.startsWith(m)).reduce((s, t) => s + Number(t.amount), 0));
   const expData  = months.map(m => activeTX().filter(t => t.type === 'expense' && t.date.startsWith(m)).reduce((s, t) => s + Number(t.amount), 0));
@@ -429,9 +434,6 @@ function insRenderCashFlowChart() {
       }
     }
   });
-
-  const lbl = canvas.closest('.card')?.querySelector('.section-label');
-  if (lbl) lbl.textContent = 'Cash Flow — ' + labelTitle;
 }
 
 // ── Period Comparison Chart ─────────────────────────────────────
@@ -444,16 +446,23 @@ function insRenderCompareChart() {
   const pfx  = insPeriodStr();
   const ppfx = insPrevPeriodStr();
 
-  const curInc  = activeTX().filter(t => t.type === 'income'  && t.date.startsWith(pfx) ).reduce((s, t) => s + Number(t.amount), 0);
-  const curExp  = activeTX().filter(t => t.type === 'expense' && t.date.startsWith(pfx) ).reduce((s, t) => s + Number(t.amount), 0);
-  const prevInc = activeTX().filter(t => t.type === 'income'  && t.date.startsWith(ppfx)).reduce((s, t) => s + Number(t.amount), 0);
-  const prevExp = activeTX().filter(t => t.type === 'expense' && t.date.startsWith(ppfx)).reduce((s, t) => s + Number(t.amount), 0);
+  // This year isn't over, so compare it with the same part of last year (1 Jan to today's
+  // date), not all of last year. Before, a few months of this year were set against twelve.
+  const now   = new Date();
+  const ytd   = insMode === 'year' && insYear === now.getFullYear();
+  const cut   = String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  const inP   = (t, p) => t.date.startsWith(p) && (!ytd || t.date.slice(5, 10) <= cut);
+  const curInc  = activeTX().filter(t => t.type === 'income'  && inP(t, pfx) ).reduce((s, t) => s + Number(t.amount), 0);
+  const curExp  = activeTX().filter(t => t.type === 'expense' && inP(t, pfx) ).reduce((s, t) => s + Number(t.amount), 0);
+  const prevInc = activeTX().filter(t => t.type === 'income'  && inP(t, ppfx)).reduce((s, t) => s + Number(t.amount), 0);
+  const prevExp = activeTX().filter(t => t.type === 'expense' && inP(t, ppfx)).reduce((s, t) => s + Number(t.amount), 0);
   const curNet  = curInc  - curExp;
   const prevNet = prevInc - prevExp;
 
-  const curLabel  = insPeriodLabel();
+  const toDay     = now.toLocaleString('en-AU', { day: 'numeric', month: 'short' });
+  const curLabel  = ytd ? insYear + ' to ' + toDay : insPeriodLabel();
   const prevLabel = insMode === 'year'
-    ? String(insYear - 1)
+    ? String(insYear - 1) + (ytd ? ' to ' + toDay : '')
     : new Date(insYear, insMonth - 2, 1).toLocaleString('en-AU', { month: 'long', year: 'numeric' });
 
   const hdr = canvas.closest('.card')?.querySelector('.section-label');

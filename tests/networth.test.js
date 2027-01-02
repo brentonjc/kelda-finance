@@ -361,11 +361,13 @@ test('typing a new single super balance keeps the old one for earlier months', (
   const a = loadApp({ CT: cash({ '2026-06': 0 }), SUPER: { b: { balance: 300000 } } });
   ['showSuperResults', 'renderSuperChart', 'renderD293Section'].forEach((f) => { a.ctx[f] = () => {}; });
   for (const typed of ['3', '31', '310000']) { a.fields['sb-balance'] = typed; a.ctx.calcSuper(); }
+  a.ctx.superCommitSingle('brenton'); // editing finished (change/blur)
   assert.equal(a.month('2026-12').super_, 300000);
   assert.equal(a.now().super_, 310000);
   const b = loadApp({ CT: cash({ '2026-06': 0 }) }); // first entry: nothing older to keep
   ['showSuperResults', 'renderSuperChart', 'renderD293Section'].forEach((f) => { b.ctx[f] = () => {}; });
   for (const typed of ['1', '18', '185000']) { b.fields['sb-balance'] = typed; b.ctx.calcSuper(); }
+  b.ctx.superCommitSingle('brenton');
   assert.equal(b.month('2026-12').super_, 185000);
 });
 
