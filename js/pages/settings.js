@@ -707,6 +707,10 @@ function settAcctDelete(id) {
     delete CT[id];
     save(K.ct, CT);
   }
+  if (typeof CT_DATES !== 'undefined' && CT_DATES && CT_DATES[id]) {
+    delete CT_DATES[id];
+    save(K.ctdates, CT_DATES);
+  }
   save(K.accounts, ACCOUNTS);
   _settAcctsRefresh();
   CT_ACCTS = _buildCTAccts();

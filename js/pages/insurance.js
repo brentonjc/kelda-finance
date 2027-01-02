@@ -188,6 +188,48 @@ function addInsurance(){
 
 function delIns(id){INS=INS.filter(p=>p.id!==id);save(K.ins,INS);renderInsurance();toast('🗑️ Removed');}
 
+// ── Needs analysis inputs: saved as typed, restored on load ──────
+const LI_FIELDS = ['income','years','debts','mortgage','mortshare','education','funeral','assets','existing','exist-tpd','exist-ip','age'];
+// Share of the mortgage each person's cover should clear: half each for two people, all of it for one
+function liDefaultMortShare() {
+  return typeof hasSecondUser === 'function' && !hasSecondUser() ? 100 : 50;
+}
+function liMortShare(pfx) {
+  const raw = String(document.getElementById('li-' + pfx + '-mortshare')?.value ?? '').trim();
+  const v = parseFloat(raw);
+  return raw === '' || isNaN(v) ? liDefaultMortShare() : Math.max(0, Math.min(100, v));
+}
+function liSaveNeeds() {
+  const out = {};
+  ['b','s'].forEach(p => {
+    out[p] = {};
+    // Only what's filled in, so an empty field is still pre-filled from Mortgage and Super
+    LI_FIELDS.forEach(f => { const e = document.getElementById('li-' + p + '-' + f); if (e && String(e.value).trim() !== '') out[p][f] = String(e.value); });
+  });
+  try { save(K.insNeeds, out); } catch(e) {}
+}
+function liNeedsChanged() { liSaveNeeds(); calcLifeNeeds(); }
+// Puts saved inputs back, then fills any never saved from Mortgage and Super as before.
+// The mortgage field holds the whole balance; each person's share of it is its own input.
+function liInitNeeds() {
+  const saved = load(K.insNeeds) || {};
+  ['b','s'].forEach(p => {
+    const v = saved[p] || {};
+    LI_FIELDS.forEach(f => {
+      const e = document.getElementById('li-' + p + '-' + f);
+      if (e && typeof v[f] === 'string') e.value = v[f];
+    });
+    const share = document.getElementById('li-' + p + '-mortshare');
+    if (share) share.placeholder = String(liDefaultMortShare());
+    const sup = (typeof SUPER !== 'undefined' && SUPER && SUPER[p]) || {};
+    const fill = (f, val) => { const e = document.getElementById('li-' + p + '-' + f); if (e && val && !e.value) e.value = val; };
+    fill('mortgage', MORTGAGE && MORTGAGE.balance);
+    fill('assets', sup.balance);
+    fill('income', sup.salary);
+    fill('age', sup.age);
+  });
+}
+
 // ── Shared needs analysis calculation (used by UI + exports) ─────
 function _computeNeedsData(pfx) {
   const pre = 'li-' + pfx + '-';
@@ -196,7 +238,8 @@ function _computeNeedsData(pfx) {
   if (!income) return null;
   const years     = gv('years') || 25;
   const debts     = gv('debts');
-  const mortgage  = gv('mortgage');
+  const mortgageShare = liMortShare(pfx);
+  const mortgage  = gv('mortgage') * mortgageShare / 100;
   const education = gv('education');
   const funeral   = gv('funeral') || 15000;
   const assets    = gv('assets');
@@ -246,7 +289,7 @@ function _computeNeedsData(pfx) {
   const ipGap    = Math.max(0, ipAnnual - (existIP * 12));
 
   return {
-    income, years, debts, mortgage, education, funeral, assets, existing,
+    income, years, debts, mortgage, mortgageShare, education, funeral, assets, existing,
     age, yearsTo65,
     dimeGross, dimeLife,
     incGross, incLife,
@@ -865,7 +908,7 @@ function calcLifeNeeds() {
     const n = _computeNeedsData(p);
     if (!n) { el.innerHTML = ''; return; }
 
-    const { income, years, debts, mortgage, education, funeral, assets, existing,
+    const { income, years, debts, mortgage, mortgageShare, education, funeral, assets, existing,
             age, yearsTo65,
             dimeGross, dimeLife, incGross, incLife, needsGross, needsLife,
             tpdNeed, tpdGross, ipMonthly, ipAnnual,
@@ -914,7 +957,7 @@ function calcLifeNeeds() {
         + '<div class="li-bd-body">'
         + '<div class="li-dr"><span class="li-dr-k">D — Debts</span><span class="li-dr-v">' + fmt(debts) + '</span></div>'
         + '<div class="li-dr"><span class="li-dr-k">I — Income × ' + years + ' yrs</span><span class="li-dr-v">' + fmt(income * years) + '</span></div>'
-        + '<div class="li-dr"><span class="li-dr-k">M — Mortgage</span><span class="li-dr-v">' + fmt(mortgage) + '</span></div>'
+        + '<div class="li-dr"><span class="li-dr-k">M — Mortgage (' + mortgageShare + '% share)</span><span class="li-dr-v">' + fmt(mortgage) + '</span></div>'
         + '<div class="li-dr"><span class="li-dr-k">E — Education + Funeral</span><span class="li-dr-v">' + fmt(education + funeral) + '</span></div>'
         + '<div class="li-dr"><span class="li-dr-k">Less: Savings / Super</span><span class="li-dr-v tone-green">-' + fmt(assets) + '</span></div>'
         + '<div class="li-dr"><span class="li-dr-k">Less: Existing Cover</span><span class="li-dr-v tone-green">-' + fmt(existing) + '</span></div>'

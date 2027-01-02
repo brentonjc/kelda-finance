@@ -2263,18 +2263,19 @@ window.addEventListener('unhandledrejection',function(e){
             <div><div class="li-hd-name" data-profile-label="brenton">Profile 1</div><div class="li-hd-sub">Life Insurance Needs</div></div>
           </div>
           <div class="li-card-body">
-            <div class="li-ass-row"><label>Annual Income (AUD)</label><input type="number" id="li-b-income" placeholder="120000" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Years of Income to Replace</label><input type="number" id="li-b-years" placeholder="25" min="1" max="40" oninput="calcLifeNeeds()" inputmode="numeric"/></div>
-            <div class="li-ass-row"><label>Outstanding Debts (AUD)</label><input type="number" id="li-b-debts" placeholder="0" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Mortgage Balance (AUD)</label><input type="number" id="li-b-mortgage" placeholder="550000" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Education / Future Costs (AUD)</label><input type="number" id="li-b-education" placeholder="0" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Funeral / Final Expenses (AUD)</label><input type="number" id="li-b-funeral" value="15000" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Existing Super / Savings (AUD)</label><input type="number" id="li-b-assets" placeholder="185000" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Existing Life Cover in Super (AUD)</label><input type="number" id="li-b-existing" placeholder="0" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Annual Income (AUD)</label><input type="number" id="li-b-income" placeholder="120000" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Years of Income to Replace</label><input type="number" id="li-b-years" placeholder="25" min="1" max="40" oninput="liNeedsChanged()" inputmode="numeric"/></div>
+            <div class="li-ass-row"><label>Outstanding Debts (AUD)</label><input type="number" id="li-b-debts" placeholder="0" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Mortgage Balance (AUD)</label><input type="number" id="li-b-mortgage" placeholder="550000" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Share of Mortgage to Cover (%)</label><input type="number" id="li-b-mortshare" placeholder="50" min="0" max="100" step="5" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Education / Future Costs (AUD)</label><input type="number" id="li-b-education" placeholder="0" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Funeral / Final Expenses (AUD)</label><input type="number" id="li-b-funeral" value="15000" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Existing Super / Savings (AUD)</label><input type="number" id="li-b-assets" placeholder="185000" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Existing Life Cover in Super (AUD)</label><input type="number" id="li-b-existing" placeholder="0" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
             <div class="li-subhd">Existing TPD &amp; Income Protection</div>
-            <div class="li-ass-row"><label>Existing TPD Cover (AUD)</label><input type="number" id="li-b-exist-tpd" placeholder="0" step="10000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Existing IP Monthly Benefit (AUD/mo)</label><input type="number" id="li-b-exist-ip" placeholder="0" step="500" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Current Age</label><input type="number" id="li-b-age" placeholder="40" min="18" max="70" oninput="calcLifeNeeds()" inputmode="numeric"/></div>
+            <div class="li-ass-row"><label>Existing TPD Cover (AUD)</label><input type="number" id="li-b-exist-tpd" placeholder="0" step="10000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Existing IP Monthly Benefit (AUD/mo)</label><input type="number" id="li-b-exist-ip" placeholder="0" step="500" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Current Age</label><input type="number" id="li-b-age" placeholder="40" min="18" max="70" oninput="liNeedsChanged()" inputmode="numeric"/></div>
             <div id="li-b-result" class="li-result"></div>
           </div>
         </div>
@@ -2285,18 +2286,19 @@ window.addEventListener('unhandledrejection',function(e){
             <div><div class="li-hd-name" data-profile-label="shelley">Profile 2</div><div class="li-hd-sub">Life Insurance Needs</div></div>
           </div>
           <div class="li-card-body">
-            <div class="li-ass-row"><label>Annual Income (AUD)</label><input type="number" id="li-s-income" placeholder="95000" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Years of Income to Replace</label><input type="number" id="li-s-years" placeholder="25" min="1" max="40" oninput="calcLifeNeeds()" inputmode="numeric"/></div>
-            <div class="li-ass-row"><label>Outstanding Debts (AUD)</label><input type="number" id="li-s-debts" placeholder="0" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Mortgage Balance (AUD)</label><input type="number" id="li-s-mortgage" placeholder="550000" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Education / Future Costs (AUD)</label><input type="number" id="li-s-education" placeholder="0" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Funeral / Final Expenses (AUD)</label><input type="number" id="li-s-funeral" value="15000" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Existing Super / Savings (AUD)</label><input type="number" id="li-s-assets" placeholder="120000" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Existing Life Cover in Super (AUD)</label><input type="number" id="li-s-existing" placeholder="0" step="1000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Annual Income (AUD)</label><input type="number" id="li-s-income" placeholder="95000" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Years of Income to Replace</label><input type="number" id="li-s-years" placeholder="25" min="1" max="40" oninput="liNeedsChanged()" inputmode="numeric"/></div>
+            <div class="li-ass-row"><label>Outstanding Debts (AUD)</label><input type="number" id="li-s-debts" placeholder="0" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Mortgage Balance (AUD)</label><input type="number" id="li-s-mortgage" placeholder="550000" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Share of Mortgage to Cover (%)</label><input type="number" id="li-s-mortshare" placeholder="50" min="0" max="100" step="5" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Education / Future Costs (AUD)</label><input type="number" id="li-s-education" placeholder="0" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Funeral / Final Expenses (AUD)</label><input type="number" id="li-s-funeral" value="15000" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Existing Super / Savings (AUD)</label><input type="number" id="li-s-assets" placeholder="120000" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Existing Life Cover in Super (AUD)</label><input type="number" id="li-s-existing" placeholder="0" step="1000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
             <div class="li-subhd">Existing TPD &amp; Income Protection</div>
-            <div class="li-ass-row"><label>Existing TPD Cover (AUD)</label><input type="number" id="li-s-exist-tpd" placeholder="0" step="10000" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Existing IP Monthly Benefit (AUD/mo)</label><input type="number" id="li-s-exist-ip" placeholder="0" step="500" oninput="calcLifeNeeds()" inputmode="decimal"/></div>
-            <div class="li-ass-row"><label>Current Age</label><input type="number" id="li-s-age" placeholder="38" min="18" max="70" oninput="calcLifeNeeds()" inputmode="numeric"/></div>
+            <div class="li-ass-row"><label>Existing TPD Cover (AUD)</label><input type="number" id="li-s-exist-tpd" placeholder="0" step="10000" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Existing IP Monthly Benefit (AUD/mo)</label><input type="number" id="li-s-exist-ip" placeholder="0" step="500" oninput="liNeedsChanged()" inputmode="decimal"/></div>
+            <div class="li-ass-row"><label>Current Age</label><input type="number" id="li-s-age" placeholder="38" min="18" max="70" oninput="liNeedsChanged()" inputmode="numeric"/></div>
             <div id="li-s-result" class="li-result"></div>
           </div>
         </div>

@@ -6,6 +6,7 @@ const K={
   goalsV1Backup:'cff_goals_v1_backup', // goals as they were before the v2 migration (written once)
   mortgage:'cff_mortgage',ct:'cff_ct',ctcfg:'cff_ctcfg',
   ins:'cff_ins',superdata:'cff_super',pins:'cff_pins',
+  insNeeds:'cff_ins_needs', // Insurance needs analysis inputs: { b:{ field: value }, s:{…} } (strings as typed)
   categories:'ledger_categories',lbudgets:'ledger_budgets',rules:'ledger_rules',
   recurring:'ledger_recurring',transfers:'cff_transfers',equities:'cff_equities',userconfig:'cff_userconfig',liabilities:'cff_liabilities',
   accounts:'cff_accounts',

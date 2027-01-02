@@ -675,6 +675,23 @@ function renderEqKPIs() {
 }
 
 // ── Charts ────────────────────────────────────────────────────
+// The largest holdings, each parcel (purchase) added into its holding: one per security code,
+// or per name when there's no code (eqSecKey). A bond, or a parcel with neither, stands alone.
+// Coloured by the type of the holding's largest parcel.
+function eqTopHoldings(n) {
+    var by = {}, order = [];
+    EQUITIES.forEach(function(h, i) {
+        var key = eqSecKey(h) || 'one:' + i;
+        var v = eqHoldingValue(h);
+        if (!by[key]) { by[key] = { label: h.ticker || h.company || '—', value: 0, type: h.type, top: -Infinity }; order.push(key); }
+        by[key].value += v;
+        if (v > by[key].top) { by[key].top = v; by[key].type = h.type; }
+    });
+    return order.map(function(k) { return by[k]; })
+        .sort(function(a, b) { return b.value - a.value; })
+        .slice(0, n)
+        .map(function(g) { return { label: g.label, value: g.value, type: g.type }; });
+}
 function renderEqCharts() {
     // Allocation pie
     var allocCtx = document.getElementById('eq-alloc-chart');
@@ -694,12 +711,12 @@ function renderEqCharts() {
     var barCtx = document.getElementById('eq-bar-chart');
     if (barCtx) {
         if (eqBarChart) { eqBarChart.destroy(); eqBarChart = null; }
-        var sorted = EQUITIES.slice().sort(function(a,b){ return eqHoldingValue(b)-eqHoldingValue(a); }).slice(0,10);
+        var sorted = eqTopHoldings(10);
         if (sorted.length) {
             eqBarChart = safeChart(barCtx, {
                 type: 'bar',
-                data: { labels: sorted.map(function(h){ return h.ticker||h.company||'—'; }),
-                    datasets: [{ label:'Value', data: sorted.map(function(h){ return eqHoldingValue(h); }), backgroundColor: sorted.map(function(h){ return eqTypeCfg(h.type).color+'cc'; }), borderColor: sorted.map(function(h){ return eqTypeCfg(h.type).color; }), borderWidth:1.5, borderRadius:4 }] },
+                data: { labels: sorted.map(function(h){ return h.label; }),
+                    datasets: [{ label:'Value', data: sorted.map(function(h){ return h.value; }), backgroundColor: sorted.map(function(h){ return eqTypeCfg(h.type).color+'cc'; }), borderColor: sorted.map(function(h){ return eqTypeCfg(h.type).color; }), borderWidth:1.5, borderRadius:4 }] },
                 options: { indexAxis:'y', responsive:true, maintainAspectRatio:false,
                     plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label:function(c){ return ' '+fmt(c.parsed.x); } } } },
                     scales:{ x:{ grid:{color:eqToken('--card2')}, ticks:{color:eqToken('--muted'),font:{size:10},callback:function(v){ return '$'+Math.round(v/1000)+'k'; }} }, y:{ grid:{display:false}, ticks:{color:eqToken('--muted'),font:{size:11}} } } }
