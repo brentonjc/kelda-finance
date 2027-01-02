@@ -179,7 +179,9 @@ function hmTileBudget(p, B) {
 }
 
 function hmAccounts() {
-  var accts = typeof CT_ACCTS !== 'undefined' ? CT_ACCTS : [];
+  // Closed accounts stay on the Bank accounts page only (Home counts open ones)
+  var all = typeof ACCOUNTS !== 'undefined' && ACCOUNTS ? ACCOUNTS : [];
+  var accts = (typeof CT_ACCTS !== 'undefined' ? CT_ACCTS : []).filter(function(a) { var o = all.find(function(x) { return x.id === a.id; }); return !(o && o.closed); });
   var months = typeof ctAllMonths === 'function' ? ctAllMonths() : [];
   var lm = months[months.length - 1];
   return accts.map(function(a) {
@@ -216,17 +218,20 @@ function hmTileGoals() {
   var goals = typeof GOALS !== 'undefined' ? GOALS : [];
   if (!goals.length || typeof goalCtx !== 'function') return '<h2>Savings goals</h2><div class="c-panel c-empty">No goals yet. <button class="c-link" onclick="go(\'goals\')">Add a goal</button></div>';
   var ctx = goalCtx();
+  // The same rule as the Goals page: where the goal stands against its plan line today.
+  var stOf = function(g) { return typeof goalPlanStatus === 'function' ? goalPlanStatus(g, ctx) : { state: goalStatus(g, ctx), gap: 0 }; };
   var WORD = { achieved: 'Reached', ahead: 'Ahead of plan', 'on-track': 'On track', behind: 'Behind plan', 'no-date': 'No target date' };
   var rows = goals.slice(0, 5).map(function(g) {
-    var cur = goalCurrent(g, ctx), tgt = goalTarget(g), st = goalStatus(g, ctx), need = goalNeeded(g, ctx);
+    var cur = goalCurrent(g, ctx), tgt = goalTarget(g), ps = stOf(g), st = ps.state;
     var pct = tgt ? Math.min(100, cur / tgt * 100) : 0;
     var sub = WORD[st] || '';
-    if (st === 'behind' && need) sub += ' · ' + hmPlain(need.perMonth) + ' a month to finish on time';
+    if (st === 'behind' && ps.gap) sub = 'Behind by ' + hmPlain(-ps.gap);
+    else if (st === 'ahead' && ps.gap) sub = 'Ahead by ' + hmPlain(ps.gap);
     return '<button class="c-row" onclick="go(\'goals\')"><span><span class="t">' + hmEsc(g.name) + '</span><span class="d' + (st === 'behind' ? ' c-warn' : '') + '">' + hmEsc(sub) + '</span>'
       + '<span class="c-bar" style="display:block;margin:6px 0 0;padding:0;cursor:inherit"><span class="tr" style="display:block"><i style="width:' + pct.toFixed(1) + '%"></i></span></span></span>'
       + '<span class="r num">' + hmMoney(cur) + '<small>of ' + hmMoney(tgt) + '</small></span>' + HM_CHEV + '</button>';
   });
-  var onTrack = goals.filter(function(g) { var s = goalStatus(g, ctx); return s === 'achieved' || s === 'ahead' || s === 'on-track'; }).length;
+  var onTrack = goals.filter(function(g) { var s = stOf(g).state; return s === 'achieved' || s === 'ahead' || s === 'on-track'; }).length;
   return '<h2>Savings goals <small>' + onTrack + ' of ' + goals.length + ' on track</small></h2><div class="c-list">' + rows.join('') + '</div>';
 }
 

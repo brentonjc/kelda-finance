@@ -52,6 +52,8 @@ var APP_CHANGELOG = [
       'Bills now work out dates in local time, so weeks and months no longer land a day early in Sydney',
       'An installed Kelda now opens its saved copy when the site itself is unavailable',
       'The classic Bills, Bank accounts and Goals pages are still one tap away',
+      'Closed accounts stop counting in Home, net worth and cash totals from the month they close',
+      'Home now judges goals by the same plan line as the Goals page',
     ],
   },
   {

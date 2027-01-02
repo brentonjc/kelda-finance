@@ -80,6 +80,10 @@ function ctAudBalanceAt(acctId, mo) {
   var acct = (typeof ACCOUNTS !== 'undefined' && ACCOUNTS ? ACCOUNTS : []).find(function(a) { return a.id === acctId; }) || null;
   var b = ctBalanceAt(acctId, mo), rate = ctFxRate(acct);
   var v = /credit/i.test((acct && acct.acctType) || '') ? -Math.abs(b.value) : b.value;
+  // A closed account isn't carried forward once it's closed (from its closing month, or,
+  // without one, after its last balance), so totals and net worth stop counting it while
+  // earlier months keep what it held.
+  if (acct && acct.closed && b.carried && (!acct.closedAt || mo >= acct.closedAt)) v = 0;
   return { value: rate === null ? 0 : v * rate, carried: b.carried, month: b.month, rate: rate,
     currency: (acct && acct.currency) || 'AUD', noRate: rate === null && !!b.value };
 }

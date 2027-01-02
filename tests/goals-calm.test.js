@@ -271,3 +271,15 @@ test('a stored icon is quoted safely in the edit sheet', () => {
   assert.doesNotMatch(a.sheet(), /'x'\);alert/);
   assert.match(a.sheet(), /_goalPickIcon\(0,'x\\&#39;\);alert\(1\);\(\\&#39;'\)/);
 });
+
+test('Home judges goals by the same plan line as the Goals page', () => {
+  const a = loadGoalsCalm({ goals: all(), ct: CT, ctDates: CT_DATES });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/pages/home.js'), 'utf8'), a, { filename: 'js/pages/home.js' });
+  const h = a.hmTileGoals();
+  const page = (g) => a.goalPlanStatus(plain(g), a.goalCtx()).state;
+  const want = [BEHIND, DONE, UNDATED, LINKED].filter((g) => ['achieved', 'ahead', 'on-track'].includes(page(g))).length;
+  assert.match(h, new RegExp(want + ' of 4 on track'));
+  assert.equal(page(LINKED), 'on-track');
+  assert.match(h, /Holiday<\/span><span class="d">On track/);
+  assert.match(h, /Car &lt;fund&gt;<\/span><span class="d c-warn">Behind by/);
+});

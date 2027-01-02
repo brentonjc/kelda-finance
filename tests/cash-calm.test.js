@@ -216,3 +216,23 @@ test('the classic page stays one tap away', () => {
   assert.equal(a.els['cash-classic'].hidden, false);
   assert.equal(JSON.parse(a.store.cff_cash_pref).classic, true);
 });
+
+test('a closed account stops counting from the month it was closed, everywhere', () => {
+  const a = loadCash({
+    ACCOUNTS: [{ id: 'a1', name: 'Old savings', closed: true, closedAt: '2026-12' }, { id: 'a2', name: 'Gone', closed: true }, { id: 'a3', name: 'Everyday' }],
+    CT: { a1: { '2026-10': 500 }, a2: { '2026-10': 300 }, a3: { '2026-10': 1000, '2026-12': 1200 } },
+  });
+  assert.equal(a.ctAudBalanceAt('a1', '2026-10').value, 500);   // its own balance stays
+  assert.equal(a.ctAudBalanceAt('a1', '2026-11').value, 500);   // carried, before it closed
+  assert.equal(a.ctAudBalanceAt('a1', '2026-12').value, 0);     // from the closing month
+  assert.equal(a.ctAudBalanceAt('a2', '2026-11').value, 0);     // no closing month: not carried
+  assert.equal(a.ctBankTotal('2026-12', ['a1', 'a2', 'a3']), 1200);
+});
+
+test('closing an account records the month it closed, and reopening clears it', () => {
+  const a = loadCash({ ACCOUNTS: [{ id: 'a1', name: 'Old savings' }], CT: { a1: { '2026-10': 500 } } });
+  a.ctcSetClosed('a1', true);
+  assert.equal(JSON.parse(a.store.cff_accounts)[0].closedAt, '2027-01');
+  a.ctcSetClosed('a1', false);
+  assert.equal('closedAt' in JSON.parse(a.store.cff_accounts)[0], false);
+});

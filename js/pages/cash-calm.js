@@ -51,7 +51,8 @@ function ctcName(a) { return typeof ctLabel === 'function' ? ctLabel(a) : (a.def
 function ctcSetClosed(id, closed) {
   var a = ctcAcctObj(id);
   if (!a) return;
-  if (closed) a.closed = true; else delete a.closed;
+  if (closed) { a.closed = true; a.closedAt = typeof ctTodayYM === 'function' ? ctTodayYM() : new Date().toISOString().slice(0, 7); }
+  else { delete a.closed; delete a.closedAt; }
   try { save(K.accounts, ACCOUNTS); } catch (e) {}
   if (typeof toast === 'function') toast(closed ? '✅ Moved to closed accounts' : '✅ Account reopened');
 }
