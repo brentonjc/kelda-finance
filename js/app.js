@@ -98,7 +98,7 @@ function toast(msg,dur=2400,type){
   if (!type) type = 'info';
   const iconKey = TOAST_TYPE_ICON[type] || TOAST_TYPE_ICON.info;
   t.className = 'toast-' + type;
-  t.innerHTML = (typeof ICON === 'function' ? ICON(iconKey, {cls:'toast-ico'}) : '') + '<span>' + text + '</span>';
+  t.innerHTML = (typeof ICON === 'function' ? ICON(iconKey, {cls:'toast-ico'}) : '') + '<span>' + esc(text) + '</span>';
   t.classList.add('show');
   setTimeout(()=>t.classList.remove('show'),dur);
 }

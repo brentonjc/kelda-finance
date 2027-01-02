@@ -54,7 +54,7 @@ function mortgageRenderTabs() {
     var active = i === _mortgagePropIdx;
     return '<button class="btn btn-sm mg-prop-tab ' + (active ? 'btn-primary' : 'btn-ghost') + '" '
       + 'onclick="mortgageSwitchProp(' + i + ')">'
-      + p.name
+      + esc(p.name)
       + (props.length > 1 && active
           ? ' <span onclick="event.stopPropagation();mortgageDeleteProp(' + i + ')" '
             + 'class="mg-prop-del">×</span>'
@@ -505,9 +505,9 @@ function renderMortgage(){
   })() : '';
 
   sumEl.innerHTML=`
-    <div class="dr"><span class="dr-k">Rate (p.a.)</span><span class="dr-v">${m.rate}%</span></div>
+    <div class="dr"><span class="dr-k">Rate (p.a.)</span><span class="dr-v">${esc(m.rate)}%</span></div>
     <div class="dr"><span class="dr-k">Loan Balance</span><span class="dr-v">${fmt(m.balance)}</span></div>
-    <div class="dr"><span class="dr-k">Offset (${m.offsetName||'Offset'})</span><span class="dr-v tone-pink">${fmt(m.offset||0)}</span></div>
+    <div class="dr"><span class="dr-k">Offset (${esc(m.offsetName||'Offset')})</span><span class="dr-v tone-pink">${fmt(m.offset||0)}</span></div>
     <div class="dr"><span class="dr-k">Effective Balance</span><span class="dr-v tone-green">${fmt(effBal)}</span></div>
     <div class="dr"><span class="dr-k">Monthly Repayment</span><span class="dr-v">${fmt(repWithOff)}</span></div>
     <div class="dr"><span class="dr-k">Monthly Interest</span><span class="dr-v">${fmt(intWithOff)}</span></div>
@@ -761,7 +761,7 @@ function updateRateImpact(simRate){
     badgesEl.innerHTML = `
       <div class="rate-badge">
         <div class="rb-label">Current Rate</div>
-        <div class="rb-val tone-pink">${m.rate}%</div>
+        <div class="rb-val tone-pink">${esc(m.rate)}%</div>
         <div class="rb-delta tone-muted">your loan rate</div>
       </div>
       <div class="rate-badge">

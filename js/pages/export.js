@@ -533,7 +533,7 @@ function csvRefreshPreview(){
     const cls=isErr?'row-err':isDup?'row-dup':'';
     const subcatBadge=r.subcat?'<span class="up-subcat">'+esc(r.subcat)+'</span>':'—';
     html.push('<tr class="'+cls+(skipped?' row-skip':'') + '">'
-      +'<td>'+(r.date||'—')+'</td>'
+      +'<td>'+esc(r.date||'—')+'</td>'
       +'<td><span class="badge '+(r.type==='income'?'b-income':'b-expense')+'">'+r.type+'</span></td>'
       +'<td class="up-td-name">'+(r.name?esc(r.name):'—')+'</td>'
       +'<td class="up-td-cat">'+(r.category?esc(r.category):'—')+'</td>'

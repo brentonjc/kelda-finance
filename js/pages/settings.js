@@ -283,8 +283,9 @@ function _settProfileCard(profileId, defaultIcon, defaultName) {
   // PIN status row
   html += '<div class="sett-pin-row">';
   html += '<span class="sett-pin ' + pinTone + '">' + ICON('lock') + ' ' + pinStatus + '</span>';
-  html += '<button class="btn btn-ghost btn-sm" onclick="settingsResetPIN(\'' + profileId + '\', \'' + _settEsc(currentName) + '\')">' + pinBtnLabel + '</button>';
+  html += '<button class="btn btn-ghost btn-sm" onclick="settingsResetPIN(\'' + jsq(profileId) + '\', \'' + jsq(currentName) + '\')">' + pinBtnLabel + '</button>';
   html += '</div>';
+  if (hasPIN) html += '<p class="sett-desc">The PIN locks the Kelda screen. It doesn’t encrypt your data, so anyone who can use this browser could read it. Keep the device locked too.</p>';
 
   html += '</div>';
   return html;
@@ -509,8 +510,8 @@ function _settAcctCurrSel(cur) {
 // fetched: without it the balance can't count towards totals.
 function _settAcctRateField(selId, cur, rate, inUse) {
   return '<div class="sett-acct-rate" id="' + selId + '-rate-row"' + (cur === 'AUD' ? ' hidden' : '') + '>'
-    + '<label class="lbl" for="' + selId + '-rate">A$ for 1 <span id="' + selId + '-rate-cur">' + cur + '</span></label>'
-    + '<input type="number" id="' + selId + '-rate" min="0" step="any" inputmode="decimal" placeholder="' + (inUse || 'e.g. 1.52') + '" class="sett-in16" value="' + (rate && cur !== 'AUD' ? rate : '') + '"/>'
+    + '<label class="lbl" for="' + selId + '-rate">A$ for 1 <span id="' + selId + '-rate-cur">' + esc(cur) + '</span></label>'
+    + '<input type="number" id="' + selId + '-rate" min="0" step="any" inputmode="decimal" placeholder="' + esc(inUse || 'e.g. 1.52') + '" class="sett-in16" value="' + esc(rate && cur !== 'AUD' ? rate : '') + '"/>'
     + '<div class="field-hint">Converts this account into Australian dollars for your totals and net worth.</div></div>';
 }
 function settAcctCurChange(sel) {
@@ -529,7 +530,7 @@ function _settAcctLocSel(loc) {
   return html;
 }
 function _settAcctCurrSelFor(id, cur) {
-  var html = '<select id="sett-acct-cur-' + id + '" onchange="settAcctCurChange(this)">';
+  var html = '<select id="sett-acct-cur-' + esc(id) + '" onchange="settAcctCurChange(this)">';
   for (var i = 0; i < _CURRENCIES.length; i++) {
     html += '<option value="' + _CURRENCIES[i] + '"' + (_CURRENCIES[i] === cur ? ' selected' : '') + '>' + _CURRENCIES[i] + '</option>';
   }
@@ -537,7 +538,7 @@ function _settAcctCurrSelFor(id, cur) {
   return html;
 }
 function _settAcctLocSelFor(id, loc) {
-  var html = '<select id="sett-acct-loc-' + id + '">';
+  var html = '<select id="sett-acct-loc-' + esc(id) + '">';
   for (var i = 0; i < _LOCATIONS.length; i++) {
     html += '<option value="' + _LOCATIONS[i] + '"' + (_LOCATIONS[i] === loc ? ' selected' : '') + '>' + _LOCATIONS[i] + '</option>';
   }
@@ -566,7 +567,7 @@ function _settAcctsList() {
   var html = '';
   for (var i = 0; i < ACCOUNTS.length; i++) {
     var a = ACCOUNTS[i];
-    var meta = (a.currency || 'AUD') + (a.bank ? ' &middot; ' + _settEsc(a.bank) : '') + (a.isCore ? '' : ' &middot; <span class="sett-acct-custom">Custom</span>');
+    var meta = _settEsc(a.currency || 'AUD') + (a.bank ? ' &middot; ' + _settEsc(a.bank) : '') + (a.isCore ? '' : ' &middot; <span class="sett-acct-custom">Custom</span>');
     html += '<div class="sett-acct-row" id="sett-acct-row-' + _settEsc(a.id) + '">'
       + '<div class="sett-acct-icon">' + iconTag(a.icon || 'building-bank') + '</div>'
       + '<div class="sett-acct-info">'
@@ -574,8 +575,8 @@ function _settAcctsList() {
       + '<div class="sett-acct-meta">' + meta + '</div>'
       + '</div>'
       + '<div class="sett-acct-actions">'
-      + '<button class="btn btn-ghost btn-sm" onclick="settAcctEdit(\'' + _settEsc(a.id) + '\')">Edit</button>'
-      + (!a.isCore ? '<button class="btn btn-sm sett-acct-del" onclick="settAcctDelete(\'' + _settEsc(a.id) + '\')">Delete</button>' : '')
+      + '<button class="btn btn-ghost btn-sm" onclick="settAcctEdit(\'' + jsq(a.id) + '\')">Edit</button>'
+      + (!a.isCore ? '<button class="btn btn-sm sett-acct-del" onclick="settAcctDelete(\'' + jsq(a.id) + '\')">Delete</button>' : '')
       + '</div>'
       + '</div>';
   }
@@ -586,7 +587,7 @@ function _settAcctsList() {
 // used by both the add-account and edit-account forms.
 function _settIconPickerHtml(inputId, previewId, currentIcon) {
   currentIcon = currentIcon || 'building-bank';
-  return '<input type="hidden" id="' + inputId + '" value="' + currentIcon + '"/>'
+  return '<input type="hidden" id="' + inputId + '" value="' + _settEsc(currentIcon) + '"/>'
     + '<div id="' + previewId + '" class="sett-ip-prev">' + iconTag(currentIcon) + '</div>'
     + '<div class="sett-ip-grid">'
     + ICON_PICKER_SET.map(function(k) {
@@ -661,7 +662,7 @@ function settAcctEdit(id) {
     + '</div>'
     + _settAcctRateField('sett-acct-cur-' + _settEsc(id), a.currency || 'AUD', a.fxRate, ctFxRate(a))
     + '<div class="sett-form-acts">'
-    + '<button class="btn btn-primary btn-sm" onclick="settAcctSave(\'' + _settEsc(id) + '\')">Save</button>'
+    + '<button class="btn btn-primary btn-sm" onclick="settAcctSave(\'' + jsq(id) + '\')">Save</button>'
     + '<button class="btn btn-ghost btn-sm" onclick="settAcctCancel()">Cancel</button>'
     + '</div>'
     + '</div>';

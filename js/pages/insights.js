@@ -330,7 +330,7 @@ function _insDrawSankey(el) {
            + ' C' + cx + ',' + srcY1 + ' ' + cx + ',' + tgtY1 + ' ' + colX2 + ',' + tgtY1
            + ' L' + colX2 + ',' + tgtY2
            + ' C' + cx + ',' + tgtY2 + ' ' + cx + ',' + srcY2 + ' ' + (colX1 + nodeW) + ',' + srcY2 + ' Z"'
-           + ' fill="' + node.color + '" opacity="0.28"'
+           + ' fill="' + esc(node.color) + '" opacity="0.28"'
            + ' class="ins-sankey-path" data-node="' + nodeIdx + '"'
            + ' onmouseover="this.style.opacity=\'0.65\';insSankeyTipIdx(event,' + nodeIdx + ')"'
            + ' onmouseout="this.style.opacity=\'0.28\';insSankeyHide()"'
@@ -338,7 +338,7 @@ function _insDrawSankey(el) {
            + ' ontouchend="this.style.opacity=\'0.28\';insSankeyHide()"/>';
 
     rects += '<rect x="' + colX2 + '" y="' + node.y + '" width="' + nodeW + '" height="' + node.h + '"'
-           + ' rx="5" fill="' + node.color + '" class="ins-sankey-node"'
+           + ' rx="5" fill="' + esc(node.color) + '" class="ins-sankey-node"'
            + ' onmouseover="insSankeyTipIdx(event,' + nodeIdx + ')"'
            + ' onmouseout="insSankeyHide()"/>';
 
@@ -350,7 +350,7 @@ function _insDrawSankey(el) {
             + '" font-size="11" fill="#d0cce8" font-family="Inter,sans-serif">'
             + safeLbl + '</text>'
             + '<text x="' + labelX + '" y="' + (labelY + 14)
-            + '" font-size="10" fill="' + node.color + '" font-family="DM Mono,monospace" font-weight="600">'
+            + '" font-size="10" fill="' + esc(node.color) + '" font-family="DM Mono,monospace" font-weight="600">'
             + fmt(node.amt)
             + ' <tspan fill="#6b7280" font-weight="400">(' + pct + '%)</tspan></text>';
 
@@ -589,13 +589,13 @@ function insRenderCatChart() {
           return '<div class="ins-tx-link ins-bd-row" data-type="expense" data-cat="' + insAttr(r.id) + '" data-subcat="" data-period="' + insAttr(pfx) + '" title="View transactions">'
             + '<div class="ins-bd-top">'
             + '<span class="ins-bd-ico">' + iconTag(r.icon || 'clipboard-list') + '</span>'
-            + '<span class="ins-bd-name">' + r.name + '</span>'
+            + '<span class="ins-bd-name">' + esc(r.name) + '</span>'
             + '<span class="ins-bd-pct">' + pct + '%</span>'
-            + '<span class="ins-bd-amt" style="color:' + r.color + '">' + fmt(r.amt) + '</span>'
+            + '<span class="ins-bd-amt" style="color:' + esc(r.color) + '">' + fmt(r.amt) + '</span>'
             + '<span class="ins-bd-arrow">→</span>'
             + '</div>'
             + '<div class="ins-bd-track">'
-            + '<div class="ins-bd-fill" style="width:' + barW + '%;background:' + r.color + '"></div>'
+            + '<div class="ins-bd-fill" style="width:' + barW + '%;background:' + esc(r.color) + '"></div>'
             + '</div></div>';
         }).join('');
     insBindTxLinks(breakdownEl);
@@ -617,8 +617,8 @@ function insRenderSubcatChart() {
     catFilter.innerHTML = '<option value="">All Categories</option>'
       + LCATS.filter(c => c.type === 'expense' || c.type === 'both')
              .filter(c => c.id !== 'transfers' && c.id !== 'other')
-             .map(c => '<option value="' + c.id + '"' + (c.id === cur ? ' selected' : '') + '>'
-                       + c.name + '</option>')
+             .map(c => '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>'
+                       + esc(c.name) + '</option>')
              .join('');
   }
 
@@ -716,13 +716,13 @@ function insRenderSubcatChart() {
           const barW = Math.round(r.amt / barMax * 100);
           return '<div class="ins-tx-link ins-bd-row ins-bd-row--sub" data-type="expense" data-cat="' + insAttr(r.catId) + '" data-subcat="' + insAttr(r.subcat) + '" data-period="' + insAttr(pfx) + '" title="View transactions">'
             + '<div class="ins-bd-top">'
-            + '<span class="ins-bd-name">' + r.label + '</span>'
+            + '<span class="ins-bd-name">' + esc(r.label) + '</span>'
             + '<span class="ins-bd-pct">' + pct + '%</span>'
-            + '<span class="ins-bd-amt" style="color:' + r.color + '">' + fmt(r.amt) + '</span>'
+            + '<span class="ins-bd-amt" style="color:' + esc(r.color) + '">' + fmt(r.amt) + '</span>'
             + '<span class="ins-bd-arrow">→</span>'
             + '</div>'
             + '<div class="ins-bd-track">'
-            + '<div class="ins-bd-fill" style="width:' + barW + '%;background:' + r.color + '"></div>'
+            + '<div class="ins-bd-fill" style="width:' + barW + '%;background:' + esc(r.color) + '"></div>'
             + '</div></div>';
         }).join('');
     insBindTxLinks(breakdown);
@@ -837,13 +837,13 @@ function insRenderIncCatChart() {
           return '<div class="ins-tx-link ins-bd-row" data-type="income" data-cat="' + insAttr(r.id) + '" data-subcat="" data-period="' + insAttr(pfx) + '" title="View transactions">'
             + '<div class="ins-bd-top">'
             + '<span class="ins-bd-ico">' + iconTag(r.icon || 'coin') + '</span>'
-            + '<span class="ins-bd-name">' + r.name + '</span>'
+            + '<span class="ins-bd-name">' + esc(r.name) + '</span>'
             + '<span class="ins-bd-pct">' + pct + '%</span>'
-            + '<span class="ins-bd-amt" style="color:' + r.color + '">' + fmt(r.amt) + '</span>'
+            + '<span class="ins-bd-amt" style="color:' + esc(r.color) + '">' + fmt(r.amt) + '</span>'
             + '<span class="ins-bd-arrow">→</span>'
             + '</div>'
             + '<div class="ins-bd-track">'
-            + '<div class="ins-bd-fill" style="width:' + barW + '%;background:' + r.color + '"></div>'
+            + '<div class="ins-bd-fill" style="width:' + barW + '%;background:' + esc(r.color) + '"></div>'
             + '</div></div>';
         }).join('');
     insBindTxLinks(breakdownEl);
@@ -865,8 +865,8 @@ function insRenderIncSubcatChart() {
     catFilter.innerHTML = '<option value="">All Categories</option>'
       + LCATS.filter(c => c.type === 'income' || c.type === 'both')
              .filter(c => c.id !== 'transfers')
-             .map(c => '<option value="' + c.id + '"' + (c.id === cur ? ' selected' : '') + '>'
-                       + c.name + '</option>')
+             .map(c => '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>'
+                       + esc(c.name) + '</option>')
              .join('');
   }
 
@@ -964,13 +964,13 @@ function insRenderIncSubcatChart() {
           const barW = Math.round(r.amt / barMax * 100);
           return '<div class="ins-tx-link ins-bd-row ins-bd-row--sub" data-type="income" data-cat="' + insAttr(r.catId) + '" data-subcat="' + insAttr(r.subcat) + '" data-period="' + insAttr(pfx) + '" title="View transactions">'
             + '<div class="ins-bd-top">'
-            + '<span class="ins-bd-name">' + r.label + '</span>'
+            + '<span class="ins-bd-name">' + esc(r.label) + '</span>'
             + '<span class="ins-bd-pct">' + pct + '%</span>'
-            + '<span class="ins-bd-amt" style="color:' + r.color + '">' + fmt(r.amt) + '</span>'
+            + '<span class="ins-bd-amt" style="color:' + esc(r.color) + '">' + fmt(r.amt) + '</span>'
             + '<span class="ins-bd-arrow">→</span>'
             + '</div>'
             + '<div class="ins-bd-track">'
-            + '<div class="ins-bd-fill" style="width:' + barW + '%;background:' + r.color + '"></div>'
+            + '<div class="ins-bd-fill" style="width:' + barW + '%;background:' + esc(r.color) + '"></div>'
             + '</div></div>';
         }).join('');
     insBindTxLinks(breakdown);

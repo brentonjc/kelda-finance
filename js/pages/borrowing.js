@@ -495,8 +495,8 @@ function bcAddProperty(data){
   var el=document.getElementById('bc-property-list'); var div=document.createElement('div');
   div.id='bc-prop-'+idx; div.className='bc-ir bc-ir4';
   div.innerHTML='<div class="bc-field"><label>Address / Description</label><input type="text" placeholder="e.g. 12 Smith St" onchange="bcProps['+idx+'].address=this.value;bcSave()"'+(item.address?' value="'+bcEsc(item.address)+'"':'')+'></div>'+
-    '<div class="bc-field"><label>Estimated Value</label><div class="bc-pfx"><span>$</span><input type="number" class="bc-mono" placeholder="0" onchange="bcProps['+idx+'].value=parseFloat(this.value)||0;bcCalcAssets();bcSave()"'+(item.value?' value="'+item.value+'"':'')+'></div></div>'+
-    '<div class="bc-field"><label>Outstanding Mortgage</label><div class="bc-pfx"><span>$</span><input type="number" class="bc-mono" placeholder="0" onchange="bcProps['+idx+'].mortgage=parseFloat(this.value)||0;bcCalcAssets();bcSave()"'+(item.mortgage?' value="'+item.mortgage+'"':'')+'></div></div>'+
+    '<div class="bc-field"><label>Estimated Value</label><div class="bc-pfx"><span>$</span><input type="number" class="bc-mono" placeholder="0" onchange="bcProps['+idx+'].value=parseFloat(this.value)||0;bcCalcAssets();bcSave()"'+(item.value?' value="'+bcEsc(item.value)+'"':'')+'></div></div>'+
+    '<div class="bc-field"><label>Outstanding Mortgage</label><div class="bc-pfx"><span>$</span><input type="number" class="bc-mono" placeholder="0" onchange="bcProps['+idx+'].mortgage=parseFloat(this.value)||0;bcCalcAssets();bcSave()"'+(item.mortgage?' value="'+bcEsc(item.mortgage)+'"':'')+'></div></div>'+
     '<button class="bc-del" onclick="bcRmItem(\'bc-prop\','+idx+',bcProps,bcCalcAssets)"><i class="ti ti-x"></i></button>';
   el.appendChild(div); bcCalcAssets();
 }
@@ -518,7 +518,7 @@ function bcAddCC(data){
   var el=document.getElementById('bc-cc-list'); var div=document.createElement('div');
   div.id='bc-cc-'+idx; div.className='bc-ir bc-ir3';
   div.innerHTML='<div class="bc-field"><label>Card Name / Bank</label><input type="text" placeholder="e.g. ANZ Visa" onchange="bcCC['+idx+'].name=this.value;bcSave()"'+(item.name?' value="'+bcEsc(item.name)+'"':'')+'></div>'+
-    '<div class="bc-field"><label>Credit Limit</label><div class="bc-pfx"><span>$</span><input type="number" class="bc-mono" placeholder="0" onchange="bcCC['+idx+'].limit=parseFloat(this.value)||0;bcCalcLiabs();bcSave()"'+(item.limit?' value="'+item.limit+'"':'')+'></div><div class="bc-helper">3%/month assessed</div></div>'+
+    '<div class="bc-field"><label>Credit Limit</label><div class="bc-pfx"><span>$</span><input type="number" class="bc-mono" placeholder="0" onchange="bcCC['+idx+'].limit=parseFloat(this.value)||0;bcCalcLiabs();bcSave()"'+(item.limit?' value="'+bcEsc(item.limit)+'"':'')+'></div><div class="bc-helper">3%/month assessed</div></div>'+
     '<button class="bc-del" onclick="bcRmItem(\'bc-cc\','+idx+',bcCC,bcCalcLiabs)"><i class="ti ti-x"></i></button>';
   el.appendChild(div); bcCalcLiabs();
 }
@@ -528,8 +528,8 @@ function bcAddLoan(data){
   var el=document.getElementById('bc-loan-list'); var div=document.createElement('div');
   div.id='bc-loan-'+idx; div.className='bc-ir bc-ir4';
   div.innerHTML='<div class="bc-field"><label>Description</label><input type="text" placeholder="e.g. Car Loan" onchange="bcLoans['+idx+'].name=this.value;bcSave()"'+(item.name?' value="'+bcEsc(item.name)+'"':'')+'></div>'+
-    '<div class="bc-field"><label>Balance</label><div class="bc-pfx"><span>$</span><input type="number" class="bc-mono" placeholder="0" onchange="bcLoans['+idx+'].balance=parseFloat(this.value)||0;bcCalcLiabs();bcSave()"'+(item.balance?' value="'+item.balance+'"':'')+'></div></div>'+
-    '<div class="bc-field"><label>Monthly Repayment</label><div class="bc-pfx"><span>$</span><input type="number" class="bc-mono" placeholder="0" onchange="bcLoans['+idx+'].repayment=parseFloat(this.value)||0;bcCalcLiabs();bcSave()"'+(item.repayment?' value="'+item.repayment+'"':'')+'></div></div>'+
+    '<div class="bc-field"><label>Balance</label><div class="bc-pfx"><span>$</span><input type="number" class="bc-mono" placeholder="0" onchange="bcLoans['+idx+'].balance=parseFloat(this.value)||0;bcCalcLiabs();bcSave()"'+(item.balance?' value="'+bcEsc(item.balance)+'"':'')+'></div></div>'+
+    '<div class="bc-field"><label>Monthly Repayment</label><div class="bc-pfx"><span>$</span><input type="number" class="bc-mono" placeholder="0" onchange="bcLoans['+idx+'].repayment=parseFloat(this.value)||0;bcCalcLiabs();bcSave()"'+(item.repayment?' value="'+bcEsc(item.repayment)+'"':'')+'></div></div>'+
     '<button class="bc-del" onclick="bcRmItem(\'bc-loan\','+idx+',bcLoans,bcCalcLiabs)"><i class="ti ti-x"></i></button>';
   el.appendChild(div); bcCalcLiabs();
 }
@@ -539,9 +539,9 @@ function bcAddMortgage(data){
   var el=document.getElementById('bc-mortgage-list'); var div=document.createElement('div');
   div.id='bc-emort-'+idx; div.className='bc-ir bc-ir5';
   div.innerHTML='<div class="bc-field"><label>Property</label><input type="text" placeholder="e.g. Current Home" onchange="bcMorts['+idx+'].property=this.value;bcSave()"'+(item.property?' value="'+bcEsc(item.property)+'"':'')+'></div>'+
-    '<div class="bc-field"><label>Balance Owing</label><div class="bc-pfx"><span>$</span><input type="number" class="bc-mono" placeholder="0" onchange="bcMorts['+idx+'].balance=parseFloat(this.value)||0;bcCalcLiabs();bcSave()"'+(item.balance?' value="'+item.balance+'"':'')+'></div></div>'+
-    '<div class="bc-field"><label>Monthly Repayment</label><div class="bc-pfx"><span>$</span><input type="number" class="bc-mono" placeholder="0" onchange="bcMorts['+idx+'].repayment=parseFloat(this.value)||0;bcCalcLiabs();bcSave()"'+(item.repayment?' value="'+item.repayment+'"':'')+'></div></div>'+
-    '<div class="bc-field"><label>Rate (% p.a.)</label><input type="number" class="bc-mono" placeholder="6.50" step="0.01" onchange="bcMorts['+idx+'].rate=parseFloat(this.value)||0;bcSave()"'+(item.rate?' value="'+item.rate+'"':'')+'></div>'+
+    '<div class="bc-field"><label>Balance Owing</label><div class="bc-pfx"><span>$</span><input type="number" class="bc-mono" placeholder="0" onchange="bcMorts['+idx+'].balance=parseFloat(this.value)||0;bcCalcLiabs();bcSave()"'+(item.balance?' value="'+bcEsc(item.balance)+'"':'')+'></div></div>'+
+    '<div class="bc-field"><label>Monthly Repayment</label><div class="bc-pfx"><span>$</span><input type="number" class="bc-mono" placeholder="0" onchange="bcMorts['+idx+'].repayment=parseFloat(this.value)||0;bcCalcLiabs();bcSave()"'+(item.repayment?' value="'+bcEsc(item.repayment)+'"':'')+'></div></div>'+
+    '<div class="bc-field"><label>Rate (% p.a.)</label><input type="number" class="bc-mono" placeholder="6.50" step="0.01" onchange="bcMorts['+idx+'].rate=parseFloat(this.value)||0;bcSave()"'+(item.rate?' value="'+bcEsc(item.rate)+'"':'')+'></div>'+
     '<button class="bc-del" onclick="bcRmItem(\'bc-emort\','+idx+',bcMorts,bcCalcLiabs)"><i class="ti ti-x"></i></button>';
   el.appendChild(div); bcCalcLiabs();
 }

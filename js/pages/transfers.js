@@ -363,8 +363,8 @@ function trRenderModalList() {
       var sign = t.type === 'income' ? '+' : '-';
       html += '<div role="option" aria-selected="' + isSel + '" tabindex="0"'
         + ' class="tr-ml-row' + (isSel ? ' tr-ml-row--sel' : '') + '"'
-        + ' onclick="trModalToggleSel(' + JSON.stringify(t.id) + ')"'
-        + ' onkeydown="if(event.key===\'Enter\'||event.key==\' \'){trModalToggleSel(' + JSON.stringify(t.id) + ');event.preventDefault();}">'
+        + ' onclick="trModalToggleSel(' + esc(JSON.stringify(t.id)) + ')"'
+        + ' onkeydown="if(event.key===\'Enter\'||event.key==\' \'){trModalToggleSel(' + esc(JSON.stringify(t.id)) + ');event.preventDefault();}">'
         + '<div class="tr-ml-date">' + trFmtDate(t.date) + '</div>'
         + '<div class="tr-ml-name">' + esc(t.name || t.description || '—') + '</div>'
         + '<div class="tr-ml-cat">' + esc(t.catId === 'transfers' ? 'Transfer' : (t.category || '')) + '</div>'
@@ -1161,13 +1161,13 @@ function _trBuildConfirmedTab() {
     + '<button onclick="_trSetAcctFilter(\'all\')" class="tr-fpill' + (_trAcctFilter === 'all' ? ' tr-fpill--on' : '') + '">All accounts</button>'
     + acctKeys.map(function(a) {
       var active = _trAcctFilter === a;
-      return '<button onclick="_trSetAcctFilter(\'' + esc(a) + '\')" class="tr-fpill' + (active ? ' tr-fpill--on' : '') + '">' + esc(a) + '</button>';
+      return '<button onclick="_trSetAcctFilter(\'' + jsq(a) + '\')" class="tr-fpill' + (active ? ' tr-fpill--on' : '') + '">' + esc(a) + '</button>';
     }).join('')
     + '<select onchange="_trSetMonthFilter(this.value)" class="tr-fsel">'
     + '<option value="all"' + (_trMonthFilter === 'all' ? ' selected' : '') + '>All months</option>'
     + monthKeys.map(function(m) {
       var lbl = new Date(m + '-02').toLocaleString('en-AU', { month: 'long', year: 'numeric' });
-      return '<option value="' + m + '"' + (_trMonthFilter === m ? ' selected' : '') + '>' + lbl + '</option>';
+      return '<option value="' + esc(m) + '"' + (_trMonthFilter === m ? ' selected' : '') + '>' + lbl + '</option>';
     }).join('')
     + '</select>'
     + '<button onclick="_trToggleAutoFilter()" class="tr-fpill' + (_trAutoFilter ? ' tr-fpill--on' : '') + '">Auto only</button>'
@@ -1252,7 +1252,7 @@ function _trBuildConfirmedTab() {
       + '<div class="tr-meter-fill" style="width:' + confPct + '%;background:' + confColor + '"></div></div>'
       + '</td>'
       + '<td class="tr-td">' + sourceBadge + '</td>'
-      + '<td class="tr-td tr-td-c"><button onclick="trUnlinkPair(\'' + esc(p.id) + '\')" class="tr-btn tr-act tr-act--danger tr-act--unlink">Unlink</button></td>'
+      + '<td class="tr-td tr-td-c"><button onclick="trUnlinkPair(\'' + jsq(p.id) + '\')" class="tr-btn tr-act tr-act--danger tr-act--unlink">Unlink</button></td>'
       + '</tr>';
   });
 
@@ -1334,7 +1334,7 @@ function _trBuildPendingTab() {
     var desc     = debitTx ? esc((debitTx.name || debitTx.description || '').slice(0, 24)) : '';
 
     tableHtml += '<tr class="tr-row">'
-      + '<td class="tr-td"><input type="checkbox" ' + (isSel ? 'checked' : '') + ' onchange="trBulkToggle(\'' + esc(p.id) + '\',this.checked)" class="tr-cb"></td>'
+      + '<td class="tr-td"><input type="checkbox" ' + (isSel ? 'checked' : '') + ' onchange="trBulkToggle(\'' + jsq(p.id) + '\',this.checked)" class="tr-cb"></td>'
       + '<td class="tr-td tr-td-date">' + esc(trFmtDate(date)) + '</td>'
       + '<td class="tr-td"><div class="tr-acct">' + (fromAcct || fromDesc) + '</div><div class="tr-acct-desc">' + fromDesc + '</div></td>'
       + '<td class="tr-td-arrow">→</td>'
@@ -1347,8 +1347,8 @@ function _trBuildPendingTab() {
       + '</td>'
       + '<td class="tr-td tr-td-c">'
       + '<div class="tr-acts">'
-      + '<button onclick="trConfirmPending(\'' + esc(p.id) + '\')" class="tr-btn tr-act tr-act--green">Confirm</button>'
-      + '<button onclick="trRejectPending(\'' + esc(p.id) + '\')" class="tr-btn tr-act tr-act--danger">Reject</button>'
+      + '<button onclick="trConfirmPending(\'' + jsq(p.id) + '\')" class="tr-btn tr-act tr-act--green">Confirm</button>'
+      + '<button onclick="trRejectPending(\'' + jsq(p.id) + '\')" class="tr-btn tr-act tr-act--danger">Reject</button>'
       + '</div></td>'
       + '</tr>';
   });
@@ -1400,7 +1400,7 @@ function _trBuildUnmatchedTab(unmatchedTx) {
       + '<td class="tr-td tr-ellip tr-fs76">' + desc + '</td>'
       + '<td class="tr-td tr-td-amt ' + tone + '">' + sign + fmt(t.amount) + '</td>'
       + '<td class="tr-td tr-td-reason">' + esc(reason) + '</td>'
-      + '<td class="tr-td tr-td-c"><button onclick="trOpenManualModal(\'' + esc(t.id) + '\')" class="tr-btn tr-act tr-act--pink">Find match</button></td>'
+      + '<td class="tr-td tr-td-c"><button onclick="trOpenManualModal(\'' + jsq(t.id) + '\')" class="tr-btn tr-act tr-act--pink">Find match</button></td>'
       + '</tr>';
   });
 
@@ -1447,7 +1447,7 @@ function _trBuildModal() {
   var months = [...new Set(TX.map(function(t) { return t.date.slice(0, 7); }))].sort().reverse();
   var monthOpts = '<option value="">All months</option>'
     + months.map(function(m) {
-      return '<option value="' + m + '">' + new Date(m + '-02').toLocaleString('en-AU', { month: 'long', year: 'numeric' }) + '</option>';
+      return '<option value="' + esc(m) + '">' + new Date(m + '-02').toLocaleString('en-AU', { month: 'long', year: 'numeric' }) + '</option>';
     }).join('');
 
   return '<div id="tr-link-modal" role="dialog" aria-modal="true" aria-labelledby="tr-modal-title" aria-hidden="true"'

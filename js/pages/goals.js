@@ -190,7 +190,7 @@ function renderGoalCards(){
       + '<div class="goal-actions">'
       + '<div class="goal-pct">' + pct + '%</div>'
       + '<button class="btn btn-ghost btn-sm" onclick="toggleGoalEdit(' + i + ')">' + ICON('pencil') + ' Edit</button>'
-      + '<button class="del-btn" aria-label="Delete goal" onclick="delGoalItem(\'' + esc(g.id) + '\')">' + ICON('trash') + '</button>'
+      + '<button class="del-btn" aria-label="Delete goal" onclick="delGoalItem(\'' + jsq(g.id) + '\')">' + ICON('trash') + '</button>'
       + '</div>'
       + '</div>'
       + '<div class="prog-track prog-track--lg"><div class="prog-fill" data-pct="' + pct.toFixed(1) + '"></div></div>'

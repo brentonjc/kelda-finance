@@ -341,8 +341,8 @@ function buildCatOptions(currentCatIdOrName) {
   const currentId = catIdFor(currentCatIdOrName);
   return '<option value="">Uncategorised</option>'
     + LCATS.map(c => {
-        return '<option value="' + c.id + '"' + (c.id === currentId ? ' selected' : '') + '>'
-          + c.name + '</option>';
+        return '<option value="' + esc(c.id) + '"' + (c.id === currentId ? ' selected' : '') + '>'
+          + esc(c.name) + '</option>';
       }).join('');
 }
 
@@ -350,7 +350,7 @@ function updateTxBulkSelects() {
   const sel = document.getElementById('tx-bulk-cat');
   if (!sel) return;
   sel.innerHTML = '<option value="">— Pick category —</option>'
-    + LCATS.map(c => '<option value="' + c.id + '">' + c.name + '</option>').join('');
+    + LCATS.map(c => '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>').join('');
 }
 
 // Sync existing transactions: map old string category names to new cat IDs if needed
@@ -412,26 +412,26 @@ function renderCategories() {
       const typeLbl  = c.type || 'expense';
       const subcatPills = (c.subcats || []).map(s =>
         '<span class="subcat-chip"'
-        + ' onclick="deleteSubcat(\'' + c.id + '\',\'' + s.replace(/'/g, "\\'") + '\')" title="Click to remove">'
-        + s + ' ' + ICON('x') + '</span>'
+        + ' onclick="deleteSubcat(\'' + jsq(c.id) + '\',\'' + jsq(s) + '\')" title="Click to remove">'
+        + esc(s) + ' ' + ICON('x') + '</span>'
       ).join('');
       return '<div class="cg-card">'
         + '<div class="cg-card-row">'
-        + '<div class="cg-card-ico" style="background:' + c.color + '33;color:' + c.color + '">'
+        + '<div class="cg-card-ico" style="background:' + esc(c.color) + '33;color:' + esc(c.color) + '">'
         + iconTag(c.icon) + '</div>'
         + '<div class="cg-card-body">'
         + '<div class="cg-card-name">'
-        + c.name
-        + ' <span class="cg-type-badge cg-type-badge--' + typeMod + '">' + typeLbl + '</span>'
+        + esc(c.name)
+        + ' <span class="cg-type-badge cg-type-badge--' + typeMod + '">' + esc(typeLbl) + '</span>'
         + ' <span class="cg-count">' + count + ' tx</span>'
         + '</div>'
         + '<div class="cg-subcats">' + subcatPills
-        + '<span class="subcat-chip subcat-chip--add" onclick="promptAddSubcat(\'' + c.id + '\')" title="Add subcategory">+ add</span>'
+        + '<span class="subcat-chip subcat-chip--add" onclick="promptAddSubcat(\'' + jsq(c.id) + '\')" title="Add subcategory">+ add</span>'
         + '</div>'
         + '</div>'
         + '<div class="cg-card-actions">'
-        + '<button class="del-btn cg-rename" onclick="renameCategory(\'' + c.id + '\')" title="Rename">' + ICON('pencil') + '</button>'
-        + '<button class="del-btn" onclick="deleteCategory(\'' + c.id + '\')" title="Delete">' + ICON('trash') + '</button>'
+        + '<button class="del-btn cg-rename" onclick="renameCategory(\'' + jsq(c.id) + '\')" title="Rename">' + ICON('pencil') + '</button>'
+        + '<button class="del-btn" onclick="deleteCategory(\'' + jsq(c.id) + '\')" title="Delete">' + ICON('trash') + '</button>'
         + '</div>'
         + '</div></div>';
     }).join('');
@@ -444,14 +444,14 @@ function renderCategories() {
 function _buildRuleCardHtml(merchant, catId, subcat, source, meta) {
   var cat      = LCATS.find(function(c) { return c.id === catId; });
   var txCount  = TX.filter(function(t) { return ruleKey(t) === merchant; }).length;
-  var catName  = cat ? (iconTag(cat.icon) + ' ' + cat.name) : (catId || 'Unknown');
-  var catColor = cat ? (cat.color || 'var(--primary)') : 'var(--muted)';
+  var catName  = cat ? (iconTag(cat.icon) + ' ' + esc(cat.name)) : esc(catId || 'Unknown');
+  var catColor = cat ? esc(cat.color || 'var(--primary)') : 'var(--muted)';
   var catOpts  = LCATS.map(function(c) {
-    return '<option value="' + c.id + '"' + (c.id === catId ? ' selected' : '') + '>'
-      + c.name + '</option>';
+    return '<option value="' + esc(c.id) + '"' + (c.id === catId ? ' selected' : '') + '>'
+      + esc(c.name) + '</option>';
   }).join('');
   var subcatOpts = (cat ? (cat.subcats || []) : []).map(function(s) {
-    return '<option value="' + s + '"' + (s === subcat ? ' selected' : '') + '>' + s + '</option>';
+    return '<option value="' + esc(s) + '"' + (s === subcat ? ' selected' : '') + '>' + esc(s) + '</option>';
   }).join('');
 
   // Source badge + meta line
@@ -467,7 +467,7 @@ function _buildRuleCardHtml(merchant, catId, subcat, source, meta) {
     var lastSeen = daysAgo !== null ? (daysAgo === 0 ? 'today' : daysAgo + 'd ago') : '';
     metaLine = '<span class="rc-meta ' + confTone + '">' + conf + '</span>'
       + (lastSeen ? '<span class="rc-meta tone-muted"> · last seen ' + lastSeen + '</span>' : '')
-      + '<span class="rc-meta tone-muted"> · ' + meta.matchCount + ' match' + (meta.matchCount !== 1 ? 'es' : '') + '</span>';
+      + '<span class="rc-meta tone-muted"> · ' + esc(meta.matchCount) + ' match' + (meta.matchCount !== 1 ? 'es' : '') + '</span>';
   } else {
     metaLine = '<span class="rc-meta tone-muted">' + txCount + ' transaction' + (txCount !== 1 ? 's' : '') + ' matched</span>';
   }
@@ -498,11 +498,11 @@ function _buildRuleCardHtml(merchant, catId, subcat, source, meta) {
     }
   }
 
-  return '<div class="rule-card" data-merchant="' + merchant.replace(/"/g, '&quot;') + '" data-source="' + source + '">'
+  return '<div class="rule-card" data-merchant="' + merchant.replace(/"/g, '&quot;') + '" data-source="' + esc(source) + '">'
     + '<div class="rc-row">'
     + '<div class="rc-main">'
     + '<div class="rc-head">'
-    + '<span class="rc-merchant">' + ICON('building-store') + ' ' + merchant + '</span>'
+    + '<span class="rc-merchant">' + ICON('building-store') + ' ' + esc(merchant) + '</span>'
     + sourceBadge
     + patternBadge
     + overlapBadge
@@ -514,7 +514,7 @@ function _buildRuleCardHtml(merchant, catId, subcat, source, meta) {
     + '<span class="rc-cat" style="color:' + catColor + '">' + catName + '</span></div>'
     + '<span class="rc-arrow">›</span>'
     + '<div><div class="rc-map-lbl">Subcategory</div>'
-    + (subcat ? '<span class="rc-subcat">' + subcat + '</span>'
+    + (subcat ? '<span class="rc-subcat">' + esc(subcat) + '</span>'
               : '<span class="rc-none">None</span>')
     + '</div></div>'
     + '<div class="rc-actions">'
@@ -602,7 +602,7 @@ function renderRulesList() {
 
   // Search input
   html += '<div class="rules-toolbar">'
-    + '<input type="text" id="rules-search-input" placeholder="Search rules..." value="' + (_rulesSearch || '') + '" '
+    + '<input type="text" id="rules-search-input" placeholder="Search rules..." value="' + esc(_rulesSearch || '') + '" '
     + 'class="rules-search" '
     + 'onkeyup="rulesSearchUpdate(this.value)">'
     + '<button class="btn btn-primary btn-sm rules-new-btn" onclick="rulesShowCreateForm()">' + ICON('bolt') + ' New Rule</button>'
@@ -674,7 +674,7 @@ function createRuleCategoryChanged() {
   var cat = LCATS.find(function(c) { return c.id === catId; });
   var subs = cat ? (cat.subcats || []) : [];
   subSelect.innerHTML = '<option value="">— None —</option>'
-    + subs.map(function(s) { return '<option value="' + s + '">' + s + '</option>'; }).join('');
+    + subs.map(function(s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
 }
 
 function createRuleSave() {
@@ -851,7 +851,7 @@ function ruleEditCatChanged(selectEl) {
   var cat = LCATS.find(function(c) { return c.id === selectEl.value; });
   var subs = cat ? (cat.subcats || []) : [];
   subcatSel.innerHTML = '<option value="">— None —</option>'
-    + subs.map(function(s) { return '<option value="' + s + '">' + s + '</option>'; }).join('');
+    + subs.map(function(s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
 }
 
 
@@ -938,7 +938,7 @@ function inlineAssignCat(selectEl) {
     if (subcatSel) {
       var newSubcats = getSubcats(catId);
       subcatSel.innerHTML = '<option value="">—</option>'
-        + newSubcats.map(function(s) { return '<option value="' + s + '">' + s + '</option>'; }).join('');
+        + newSubcats.map(function(s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
       subcatSel.dataset.hydrated = '1'; // full list now present; skip lazy re-hydrate
     }
   }
@@ -988,7 +988,7 @@ function openRuleModal(opts) {
   var catSel = document.getElementById('create-rule-category');
   if (catSel) {
     catSel.innerHTML = '<option value="">— Select Category —</option>'
-      + LCATS.map(function(c) { return '<option value="' + c.id + '">' + c.name + '</option>'; }).join('');
+      + LCATS.map(function(c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
     catSel.value = opts.catId || '';
   }
   // Subcategory select (built from the chosen category)
@@ -1156,7 +1156,7 @@ function ruleModalScan() {
       var oCat = LCATS.find(function(c) { return c.id === o.catId; });
       var winsNote = _overlapPrecedenceNote(merchant, pattern, o.key, o.pattern);
       html += '<label class="cr-ov-item">'
-        + '<input type="checkbox" class="rule-conflict-cb cr-ov-cb" data-key="' + esc(o.key).replace(/"/g, '&quot;') + '" data-source="' + o.source + '"/>'
+        + '<input type="checkbox" class="rule-conflict-cb cr-ov-cb" data-key="' + esc(o.key).replace(/"/g, '&quot;') + '" data-source="' + esc(o.source) + '"/>'
         + '<span><strong>' + esc(o.key) + '</strong> <span class="tone-muted">(' + (o.pattern === 'contains' ? '◡ contains' : '= exact') + ')</span> → '
         + (oCat ? esc(oCat.name) : esc(o.catId)) + (o.subcat ? ' › ' + esc(o.subcat) : '')
         + (o.source === 'learned' ? ' <span class="tone-green">· auto-learned</span>' : '')
@@ -1304,7 +1304,7 @@ function populateCatSelect() {
     return !c.type || c.type === "both" || c.type === type;
   });
   catSel.innerHTML = filtered.map(function(c) {
-    return "<option value=\"" + c.id + "\">" + c.name + "</option>";
+    return "<option value=\"" + esc(c.id) + "\">" + esc(c.name) + "</option>";
   }).join("");
   // Restore previous selection if still valid
   if (curVal && catSel.querySelector("option[value=\"" + curVal + "\"]")) {
@@ -1326,7 +1326,7 @@ function refreshSubcatSelect() {
   var subcats = cat && cat.subcats ? cat.subcats : [];
   subcatSel.innerHTML = "<option value=\"\">No subcategory</option>" +
     subcats.map(function(s) {
-      return "<option value=\"" + s + "\">" + s + "</option>";
+      return "<option value=\"" + esc(s) + "\">" + esc(s) + "</option>";
     }).join("");
 }
 

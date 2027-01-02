@@ -869,7 +869,7 @@ function renderEqTrades(s) {
                 + '<span>Proceeds <span class="mono">' + fmt(tr.proceeds) + '</span></span>'
                 + '<span class="mono ' + (tr.gain >= 0 ? 'eq-gain-pos' : 'eq-gain-neg') + '">' + (tr.gain >= 0 ? '+' : '−') + fmt(Math.abs(tr.gain)) + '</span>'
                 + (tr.gainHeld12 > 0 ? '<span class="eq-badge eq-badge-12m" title="Gain from parcels held 12 months or more">12m+ <span class="mono">' + fmt(tr.gainHeld12) + '</span></span>' : '')
-                + '<button class="del-btn eq-trade-del" aria-label="Delete this sale" onclick="eqDeleteTrade(\'' + tr.key + '\')">' + ICON('trash') + '</button>'
+                + '<button class="del-btn eq-trade-del" aria-label="Delete this sale" onclick="eqDeleteTrade(\'' + jsq(tr.key) + '\')">' + ICON('trash') + '</button>'
                 + '</div>';
         }).join('') + '</div>';
 }
@@ -955,8 +955,8 @@ function renderEqHoldingRow(h) {
         qtyLine = heldQ.toFixed(heldQ%1===0?0:4)+' units';
     }
 
-    return '<div class="eq-row" id="eq-row-'+h.id+'">'
-        + '<div class="eq-row-main" onclick="eqToggleExpand('+h.id+')">'
+    return '<div class="eq-row" id="eq-row-'+esc(h.id)+'">'
+        + '<div class="eq-row-main" onclick="eqToggleExpand('+Number(h.id)+')">'
         + '<div class="eq-row-icon">'+iconTag(tc.icon)+'</div>'
         + '<div class="eq-row-info">'
         + '<div class="eq-row-name">'+(h.ticker?'<span class="eq-code">'+esc(h.ticker)+'</span> ':'')+esc(h.company||'')+ ' '+badge+'</div>'
@@ -972,11 +972,11 @@ function renderEqHoldingRow(h) {
                 : (isVesting?'<div class="eq-row-hint">Set price to see gain</div>':'')))
         + '</div>'
         + '<div class="eq-row-actions">'
-        + '<button class="btn btn-ghost btn-sm eq-act-btn" onclick="event.stopPropagation();openEqModal('+h.id+')" title="Edit">'+ICON('pencil')+'</button>'
-        + '<button class="del-btn eq-act-btn" onclick="event.stopPropagation();deleteEquity('+h.id+')" title="Delete">'+ICON('trash')+'</button>'
+        + '<button class="btn btn-ghost btn-sm eq-act-btn" onclick="event.stopPropagation();openEqModal('+Number(h.id)+')" title="Edit">'+ICON('pencil')+'</button>'
+        + '<button class="del-btn eq-act-btn" onclick="event.stopPropagation();deleteEquity('+Number(h.id)+')" title="Delete">'+ICON('trash')+'</button>'
         + '</div>'
         + '</div>'
-        + '<div class="eq-row-detail" id="eq-detail-'+h.id+'" style="display:none">'+renderEqHoldingDetail(h)+'</div>'
+        + '<div class="eq-row-detail" id="eq-detail-'+esc(h.id)+'" style="display:none">'+renderEqHoldingDetail(h)+'</div>'
         + '</div>';
 }
 
@@ -993,7 +993,7 @@ function renderEqHoldingDetail(h) {
         var sold = (h.sales||[]).reduce(function(a,x){return a+(parseFloat(x.qty)||0);},0);
         var held = Math.max(0,(parseFloat(h.qty)||0)-sold);
         html += '<div class="eq-detail-grid">'
-            +'<span class="eq-lbl">Purchase Date</span><span class="eq-val">'+(h.purchaseDate||'—')+'</span>'
+            +'<span class="eq-lbl">Purchase Date</span><span class="eq-val">'+esc(h.purchaseDate||'—')+'</span>'
             +(h.buyPrice !== undefined
                 ? '<span class="eq-lbl">Price Paid</span><span class="eq-val">'+fmt(parseFloat(h.buyPrice)||0)+'/unit</span>'
                   +'<span class="eq-lbl">Brokerage</span><span class="eq-val">'+fmt(parseFloat(h.brokerage)||0)+'</span>'
@@ -1019,18 +1019,18 @@ function renderEqHoldingDetail(h) {
     } else if (t==='rsu'||t==='option') {
         var vest = eqVestCalc(h);
         html += '<div class="eq-detail-grid">'
-            +'<span class="eq-lbl">Grant Date</span><span class="eq-val">'+(h.grantDate||'—')+'</span>'
+            +'<span class="eq-lbl">Grant Date</span><span class="eq-val">'+esc(h.grantDate||'—')+'</span>'
             +'<span class="eq-lbl">Total Units</span><span class="eq-val">'+(parseFloat(h.totalUnits)||0)+'</span>'
             +'<span class="eq-lbl">Cliff</span><span class="eq-val">'+((h.cliffYears!==undefined?parseFloat(h.cliffYears):(parseInt(h.cliffMonths)||0)/12)||0)+' yrs</span>'
-            +'<span class="eq-lbl">Vesting Period</span><span class="eq-val">'+((h.vestingYears!==undefined?parseFloat(h.vestingYears):(parseInt(h.vestingMonths)||48)/12)||4)+' yrs — '+(h.vestFrequency||'quarterly')+'</span>'
+            +'<span class="eq-lbl">Vesting Period</span><span class="eq-val">'+((h.vestingYears!==undefined?parseFloat(h.vestingYears):(parseInt(h.vestingMonths)||48)/12)||4)+' yrs — '+esc(h.vestFrequency||'quarterly')+'</span>'
             +'<span class="eq-lbl">Units / Period</span><span class="eq-val">'+eqVestCalc(h).unitsPerVest+' units</span>'
             +'<span class="eq-lbl">Vested</span><span class="eq-val tone-green">'+vest.vested+' units</span>'
             +'<span class="eq-lbl">Unvested</span><span class="eq-val tone-muted">'+vest.unvested+' units</span>'
             +'<span class="eq-lbl">Grant Price / Unit</span><span class="eq-val">'+(h.grantPrice?fmt(parseFloat(h.grantPrice)):'—')+'</span>'
             +'<span class="eq-lbl">Current Price</span><span class="eq-val">'+fmt(parseFloat(h.currentPrice)||0)+'/unit</span>'
             +(t==='option'?'<span class="eq-lbl">Strike Price</span><span class="eq-val">'+fmt(parseFloat(h.strikePrice)||0)+'/unit</span>':'')
-            +(t==='option'?'<span class="eq-lbl">Expiry</span><span class="eq-val">'+(h.expiryDate||'—')+'</span>':'')
-            +(h.taxWithheld?'<span class="eq-lbl">Tax Withheld</span><span class="eq-val">'+h.taxWithheld+'%</span>':'')
+            +(t==='option'?'<span class="eq-lbl">Expiry</span><span class="eq-val">'+esc(h.expiryDate||'—')+'</span>':'')
+            +(h.taxWithheld?'<span class="eq-lbl">Tax Withheld</span><span class="eq-val">'+esc(h.taxWithheld)+'%</span>':'')
             +(h.owner?'<span class="eq-lbl">Owner</span><span class="eq-val">'+esc(getUserName(h.owner))+'</span>':'')
             +'</div>';
 
@@ -1049,8 +1049,8 @@ function renderEqHoldingDetail(h) {
                     +'</tr>';
             });
             html += '<div class="eq-sched">'
-                +'<div class="eq-schedule-toggle" onclick="eqToggleSchedule('+h.id+')">'+ICON('calendar')+' Vesting Schedule <span id="eq-sched-arrow-'+h.id+'">▶</span></div>'
-                +'<div id="eq-schedule-'+h.id+'" class="eq-sched-wrap" style="display:none">'
+                +'<div class="eq-schedule-toggle" onclick="eqToggleSchedule('+Number(h.id)+')">'+ICON('calendar')+' Vesting Schedule <span id="eq-sched-arrow-'+esc(h.id)+'">▶</span></div>'
+                +'<div id="eq-schedule-'+esc(h.id)+'" class="eq-sched-wrap" style="display:none">'
                 +'<table class="eq-sched-table"><thead><tr><th>Vest Date</th><th>Units</th><th>Cumulative</th><th>Est. Value</th><th>Status</th></tr></thead>'
                 +'<tbody>'+schedRows+'</tbody></table></div></div>';
         }
@@ -1060,7 +1060,7 @@ function renderEqHoldingDetail(h) {
     // options are exercised or sold grant by grant
     if (t === 'option') {
         html += '<div class="eq-detail-actions">'
-            +'<button class="btn btn-ghost btn-sm" onclick="openEqSale('+h.id+')">'+ICON('cash')+' Record exercise or sale</button>'
+            +'<button class="btn btn-ghost btn-sm" onclick="openEqSale('+Number(h.id)+')">'+ICON('cash')+' Record exercise or sale</button>'
             +'</div>';
     }
 
@@ -1120,9 +1120,9 @@ function openEqModal(id) {
     var title = h ? ('Edit ' + iconTag(tc.icon) + ' ' + tc.label) : 'Add Holding';
 
     var typeOpts = EQ_TYPES.map(function(t){ return '<option value="'+t.key+'"'+(selType===t.key?' selected':'')+'>'+t.label+'</option>'; }).join('');
-    var ownerOpts = '<option value="brenton"'+(!h||h.owner==='brenton'?' selected':'')+'>'+getUserName('brenton')+'</option>'
+    var ownerOpts = '<option value="brenton"'+(!h||h.owner==='brenton'?' selected':'')+'>'+esc(getUserName('brenton'))+'</option>'
         +(hasSecondUser()||(h&&(h.owner==='shelley'||h.owner==='joint'))
-          ?'<option value="shelley"'+(h&&h.owner==='shelley'?' selected':'')+'>'+getUserName('shelley')+'</option>'
+          ?'<option value="shelley"'+(h&&h.owner==='shelley'?' selected':'')+'>'+esc(getUserName('shelley'))+'</option>'
           +'<option value="joint"'+(h&&h.owner==='joint'?' selected':'')+'>Joint</option>'
           :'');
 
@@ -1131,7 +1131,7 @@ function openEqModal(id) {
         +'<div class="section-label eq-modal-title" id="eq-m-title">'+title+'</div>'
         +'<button class="btn btn-ghost btn-sm eq-modal-x" onclick="closeEqModal()">'+ICON('x')+'</button>'
         +'</div>'
-        +'<input type="hidden" id="eq-m-id" value="'+(id||'')+'"/>'
+        +'<input type="hidden" id="eq-m-id" value="'+esc(id||'')+'"/>'
         +'<div class="form-grid eq-form-top">'
         +'<div><label class="lbl">Asset Type</label><select id="eq-m-type" onchange="eqModalTypeChange()">'+typeOpts+'</select></div>'
         +'<div><label class="lbl">Held By</label><select id="eq-m-owner">'+ownerOpts+'</select></div>'
@@ -1193,64 +1193,64 @@ function eqModalBuildFields(type, h) {
     if (type==='stock'||type==='etf'||type==='crypto') {
         var paid = v.buyPrice !== undefined ? v.buyPrice : v.cost;   // older holdings only have the cost base
         html += '<div class="form-grid">'
-            +'<div><label class="lbl">Quantity</label><input type="number" id="eq-m-qty" value="'+(v.qty||'')+'" placeholder="0" min="0" step="any" inputmode="decimal"/></div>'
-            +'<div><label class="lbl">Price Paid per Unit (AUD)</label><input type="number" id="eq-m-cost" value="'+(paid||'')+'" placeholder="0.00" min="0" step="any" inputmode="decimal"/></div>'
+            +'<div><label class="lbl">Quantity</label><input type="number" id="eq-m-qty" value="'+esc(v.qty||'')+'" placeholder="0" min="0" step="any" inputmode="decimal"/></div>'
+            +'<div><label class="lbl">Price Paid per Unit (AUD)</label><input type="number" id="eq-m-cost" value="'+esc(paid||'')+'" placeholder="0.00" min="0" step="any" inputmode="decimal"/></div>'
             +'</div>'
             +'<div class="form-grid">'
-            +'<div><label class="lbl">Brokerage (AUD)</label><input type="number" id="eq-m-brokerage" value="'+(v.brokerage||'')+'" placeholder="0.00" min="0" step="any" inputmode="decimal"/><div class="eq-field-hint">Added to the cost base</div></div>'
-            +'<div><label class="lbl">Purchase Date</label><input type="date" id="eq-m-purchasedate" value="'+(v.purchaseDate||'')+'"/></div>'
+            +'<div><label class="lbl">Brokerage (AUD)</label><input type="number" id="eq-m-brokerage" value="'+esc(v.brokerage||'')+'" placeholder="0.00" min="0" step="any" inputmode="decimal"/><div class="eq-field-hint">Added to the cost base</div></div>'
+            +'<div><label class="lbl">Purchase Date</label><input type="date" id="eq-m-purchasedate" value="'+esc(v.purchaseDate||'')+'"/></div>'
             +'</div>'
             +'<div class="form-grid">'
-            +'<div><label class="lbl">Current Price (AUD)</label><input type="number" id="eq-m-price" value="'+(v.currentPrice||'')+'" placeholder="0.00" min="0" step="any" inputmode="decimal"/><div id="eq-m-sec-hint" class="eq-field-hint"></div></div>'
+            +'<div><label class="lbl">Current Price (AUD)</label><input type="number" id="eq-m-price" value="'+esc(v.currentPrice||'')+'" placeholder="0.00" min="0" step="any" inputmode="decimal"/><div id="eq-m-sec-hint" class="eq-field-hint"></div></div>'
             +'</div>';
     }
 
     if (type==='bond') {
         html += '<div class="form-grid">'
             +'<div><label class="lbl">Issuer / Bond Name</label><input type="text" id="eq-m-company" value="'+esc(v.company||'')+'" placeholder="e.g. Commonwealth Bank"/></div>'
-            +'<div><label class="lbl">Face Value (AUD)</label><input type="number" id="eq-m-facevalue" value="'+(v.faceValue||'')+'" placeholder="10000" min="0" step="0.01" inputmode="decimal"/></div>'
+            +'<div><label class="lbl">Face Value (AUD)</label><input type="number" id="eq-m-facevalue" value="'+esc(v.faceValue||'')+'" placeholder="10000" min="0" step="0.01" inputmode="decimal"/></div>'
             +'</div>'
             +'<div class="form-grid">'
-            +'<div><label class="lbl">Coupon Rate (%)</label><input type="number" id="eq-m-coupon" value="'+(v.couponRate||'')+'" placeholder="5.5" min="0" max="100" step="0.01" inputmode="decimal"/></div>'
-            +'<div><label class="lbl">Maturity Date</label><input type="date" id="eq-m-maturity" value="'+(v.maturityDate||'')+'"/></div>'
+            +'<div><label class="lbl">Coupon Rate (%)</label><input type="number" id="eq-m-coupon" value="'+esc(v.couponRate||'')+'" placeholder="5.5" min="0" max="100" step="0.01" inputmode="decimal"/></div>'
+            +'<div><label class="lbl">Maturity Date</label><input type="date" id="eq-m-maturity" value="'+esc(v.maturityDate||'')+'"/></div>'
             +'</div>'
             +'<div class="form-grid">'
-            +'<div><label class="lbl">Purchase Price (AUD)</label><input type="number" id="eq-m-purchaseprice" value="'+(v.purchasePrice||'')+'" placeholder="0.00" min="0" step="0.01" inputmode="decimal"/></div>'
-            +'<div><label class="lbl">Current Value (AUD)</label><input type="number" id="eq-m-currentvalue" value="'+(v.currentValue||'')+'" placeholder="0.00" min="0" step="0.01" inputmode="decimal"/></div>'
+            +'<div><label class="lbl">Purchase Price (AUD)</label><input type="number" id="eq-m-purchaseprice" value="'+esc(v.purchasePrice||'')+'" placeholder="0.00" min="0" step="0.01" inputmode="decimal"/></div>'
+            +'<div><label class="lbl">Current Value (AUD)</label><input type="number" id="eq-m-currentvalue" value="'+esc(v.currentValue||'')+'" placeholder="0.00" min="0" step="0.01" inputmode="decimal"/></div>'
             +'</div>';
     }
 
     if (type==='rsu'||type==='option') {
         var freqOpts = ['monthly','quarterly','annual'].map(function(f){ return '<option value="'+f+'"'+((v.vestFrequency||'quarterly')===f?' selected':'')+'>'+f.charAt(0).toUpperCase()+f.slice(1)+'</option>'; }).join('');
         html += '<div class="form-grid">'
-            +'<div><label class="lbl">Total Units Granted</label><input type="number" id="eq-m-totalunits" value="'+(v.totalUnits||'')+'" placeholder="0" min="0" step="1" inputmode="numeric" oninput="eqUpdateVestPreview()"/></div>'
-            +'<div><label class="lbl">Grant Date</label><input type="date" id="eq-m-grantdate" value="'+(v.grantDate||'')+'" onchange="eqUpdateVestPreview()"/></div>'
+            +'<div><label class="lbl">Total Units Granted</label><input type="number" id="eq-m-totalunits" value="'+esc(v.totalUnits||'')+'" placeholder="0" min="0" step="1" inputmode="numeric" oninput="eqUpdateVestPreview()"/></div>'
+            +'<div><label class="lbl">Grant Date</label><input type="date" id="eq-m-grantdate" value="'+esc(v.grantDate||'')+'" onchange="eqUpdateVestPreview()"/></div>'
             +'</div>'
             +'<div class="form-grid">'
-            +'<div><label class="lbl">Cliff Period (years)</label><input type="number" id="eq-m-cliffyears" value="'+(v.cliffYears!==undefined?v.cliffYears:(v.cliffMonths!==undefined?(v.cliffMonths/12):0))+'" placeholder="0" min="0" step="0.5" inputmode="decimal" oninput="eqUpdateVestPreview()"/><div class="field-hint">Years before first vest event (0 = vesting starts immediately)</div></div>'
-            +'<div><label class="lbl">Vesting Period (years)</label><input type="number" id="eq-m-vestyears" value="'+(v.vestingYears!==undefined?v.vestingYears:(v.vestingMonths?(v.vestingMonths/12):4))+'" placeholder="4" min="0.5" step="0.5" inputmode="decimal" oninput="eqUpdateVestPreview()"/></div>'
+            +'<div><label class="lbl">Cliff Period (years)</label><input type="number" id="eq-m-cliffyears" value="'+esc(v.cliffYears!==undefined?v.cliffYears:(v.cliffMonths!==undefined?(v.cliffMonths/12):0))+'" placeholder="0" min="0" step="0.5" inputmode="decimal" oninput="eqUpdateVestPreview()"/><div class="field-hint">Years before first vest event (0 = vesting starts immediately)</div></div>'
+            +'<div><label class="lbl">Vesting Period (years)</label><input type="number" id="eq-m-vestyears" value="'+esc(v.vestingYears!==undefined?v.vestingYears:(v.vestingMonths?(v.vestingMonths/12):4))+'" placeholder="4" min="0.5" step="0.5" inputmode="decimal" oninput="eqUpdateVestPreview()"/></div>'
             +'</div>'
             +'<div class="form-grid">'
             +'<div><label class="lbl">Vest Frequency</label><select id="eq-m-vestfreq" onchange="eqUpdateVestPreview()">'+freqOpts+'</select></div>'
-            +'<div><label class="lbl">Current Price per Unit (AUD)</label><input type="number" id="eq-m-price" value="'+(v.currentPrice||'')+'" placeholder="0.00" min="0" step="any" inputmode="decimal"/><div id="eq-m-sec-hint" class="eq-field-hint"></div></div>'
+            +'<div><label class="lbl">Current Price per Unit (AUD)</label><input type="number" id="eq-m-price" value="'+esc(v.currentPrice||'')+'" placeholder="0.00" min="0" step="any" inputmode="decimal"/><div id="eq-m-sec-hint" class="eq-field-hint"></div></div>'
             +'</div>'
             +'<div id="eq-vest-preview" class="eq-vest-prev"></div>'
             +'<div class="form-grid">'
-            +'<div><label class="lbl">Price at Grant / Vest (AUD)</label><input type="number" id="eq-m-grantprice" value="'+(v.grantPrice||'')+'" placeholder="0.00" min="0" step="0.01" inputmode="decimal"/><div class="field-hint">Market price on vest date — used to calculate net gain</div></div>'
+            +'<div><label class="lbl">Price at Grant / Vest (AUD)</label><input type="number" id="eq-m-grantprice" value="'+esc(v.grantPrice||'')+'" placeholder="0.00" min="0" step="0.01" inputmode="decimal"/><div class="field-hint">Market price on vest date — used to calculate net gain</div></div>'
             +'</div>';
 
         if (type==='option') {
             var optTypeOpts = ['Call','Put','ESO'].map(function(o){ return '<option value="'+o+'"'+((v.optionType||'ESO')===o?' selected':'')+'>'+o+(o==='ESO'?' (Employee Stock Options)':'')+'</option>'; }).join('');
             html += '<div class="form-grid">'
                 +'<div><label class="lbl">Option Type</label><select id="eq-m-opttype">'+optTypeOpts+'</select></div>'
-                +'<div><label class="lbl">Strike Price (AUD)</label><input type="number" id="eq-m-strike" value="'+(v.strikePrice||'')+'" placeholder="0.00" min="0" step="0.01" inputmode="decimal"/></div>'
+                +'<div><label class="lbl">Strike Price (AUD)</label><input type="number" id="eq-m-strike" value="'+esc(v.strikePrice||'')+'" placeholder="0.00" min="0" step="0.01" inputmode="decimal"/></div>'
                 +'</div>'
-                +'<div class="form-grid"><div><label class="lbl">Expiry Date</label><input type="date" id="eq-m-expiry" value="'+(v.expiryDate||'')+'"/></div></div>';
+                +'<div class="form-grid"><div><label class="lbl">Expiry Date</label><input type="date" id="eq-m-expiry" value="'+esc(v.expiryDate||'')+'"/></div></div>';
         }
 
         if (type==='rsu') {
             html += '<div class="form-grid"><div><label class="lbl">Tax Withheld (%)</label>'
-                +'<input type="number" id="eq-m-taxwithheld" value="'+(v.taxWithheld||32)+'" placeholder="32" min="0" max="100" step="1" inputmode="numeric"/>'
+                +'<input type="number" id="eq-m-taxwithheld" value="'+esc(v.taxWithheld||32)+'" placeholder="32" min="0" max="100" step="1" inputmode="numeric"/>'
                 +'</div></div>';
         }
     }
@@ -1411,13 +1411,13 @@ function openEqSell(key) {
         +   '<div><label class="lbl" for="eq-sell-price">Sale price per unit</label><div class="eq-px-field">'
         +     '<select id="eq-sell-ccy" class="eq-px-ccy" aria-label="Currency of the price and brokerage" onchange="eqSellUpdate()">'
         +       '<option value="AUD"' + (usd ? '' : ' selected') + '>A$</option><option value="USD"' + (usd ? ' selected' : '') + '>US$</option></select>'
-        +     '<input type="number" id="eq-sell-price" class="mono" min="0" step="any" inputmode="decimal" value="' + price + '" placeholder="0.00" oninput="eqSellUpdate()"/></div></div>'
+        +     '<input type="number" id="eq-sell-price" class="mono" min="0" step="any" inputmode="decimal" value="' + esc(price) + '" placeholder="0.00" oninput="eqSellUpdate()"/></div></div>'
         + '</div>'
         + '<div class="form-grid">'
         +   '<div><label class="lbl" for="eq-sell-costs">Brokerage</label><input type="number" id="eq-sell-costs" class="mono" min="0" step="any" inputmode="decimal" placeholder="0.00" oninput="eqSellUpdate()"/>'
         +     '<div class="eq-field-hint">In the same currency as the price</div></div>'
         +   '<div id="eq-sell-fx"' + (usd ? '' : ' hidden') + '><label class="lbl" for="eq-sell-rate">US$1 = A$ on the sale date</label>'
-        +     '<input type="number" id="eq-sell-rate" class="mono" min="0" step="any" inputmode="decimal" value="' + (eqSell.fx ? eqSell.fx.usdAud : '') + '" placeholder="e.g. 1.52" oninput="eqSellUpdate()"/></div>'
+        +     '<input type="number" id="eq-sell-rate" class="mono" min="0" step="any" inputmode="decimal" value="' + esc(eqSell.fx ? eqSell.fx.usdAud : '') + '" placeholder="e.g. 1.52" oninput="eqSellUpdate()"/></div>'
         + '</div>'
         + '<div class="eq-sell-lots-head"><div class="eq-lbl">Parcels, oldest first</div>'
         +   '<label class="eq-sell-choose"><input type="checkbox" id="eq-sell-manual" onchange="eqSellLots()"/> Choose parcels</label></div>'
@@ -1449,7 +1449,7 @@ function eqSellLots() {
                 +   (eqHeld12Months(l.acquired, date) ? ' <span class="eq-badge eq-badge-12m">12m+</span>' : '') + '</div>'
                 +   '<div class="eq-px-sub"><span class="mono">' + eqFmtUnits(l.available) + '</span> units · cost <span class="mono">' + eqFmtPrice(l.costPerUnit) + '</span></div></div>'
                 + (manual
-                    ? '<input type="number" class="eq-lot-in mono" data-i="' + i + '" min="0" max="' + l.available + '" step="any" inputmode="decimal" placeholder="0"'
+                    ? '<input type="number" class="eq-lot-in mono" data-i="' + i + '" min="0" max="' + esc(l.available) + '" step="any" inputmode="decimal" placeholder="0"'
                       + ' value="' + (take ? +take.units.toFixed(8) : '') + '" aria-label="Units from the parcel of ' + eqFmtDate(l.acquired) + '" oninput="eqSellUpdate()"/>'
                     : '<div class="eq-lot-take mono" id="eq-lot-take-' + i + '"></div>')
                 + '</div>';
@@ -1639,7 +1639,7 @@ function openBatchPriceModal(focusKey) {
             var ps = Object.keys(s.prices).map(Number).sort(function(a, b){ return a - b; });
             warn += '<div class="eq-px-warn">These holdings have different prices (' + eqFmtPrice(ps[0]) + '–' + eqFmtPrice(ps[ps.length - 1]) + '). Enter one price to set them all.</div>';
         }
-        if (s.exchangeList.length > 1) warn += '<div class="eq-px-warn">Listed on ' + s.exchangeList.join(' and ') + ' — check these are the same stock.</div>';
+        if (s.exchangeList.length > 1) warn += '<div class="eq-px-warn">Listed on ' + esc(s.exchangeList.join(' and ')) + ' — check these are the same stock.</div>';
         return '<div class="eq-px-row">'
             + '<div class="eq-px-info">'
             +   '<div class="eq-px-name"><strong>' + esc(label) + '</strong>' + (s.code && s.name ? ' <span class="eq-px-co">' + esc(s.name) + '</span>' : '') + '</div>'
@@ -1660,7 +1660,7 @@ function openBatchPriceModal(focusKey) {
         return '<div class="eq-px-row">'
             + '<div class="eq-px-info"><div class="eq-px-name"><strong>' + esc(h.company || 'Bond') + '</strong></div>'
             +   '<div class="eq-px-sub">Current value <span class="mono">' + fmt(val) + '</span>' + (h.priceUpdated ? ' · ' + eqPriceAge(h.priceUpdated).label : '') + '</div></div>'
-            + '<div class="eq-px-entry"><input type="number" class="eq-px-bond mono" data-id="' + h.id + '" min="0" step="any" inputmode="decimal" enterkeyhint="next"'
+            + '<div class="eq-px-entry"><input type="number" class="eq-px-bond mono" data-id="' + esc(h.id) + '" min="0" step="any" inputmode="decimal" enterkeyhint="next"'
             +   ' placeholder="New value" aria-label="New value for ' + esc(h.company || 'bond') + '" oninput="eqPxCount()" onkeydown="eqPxKey(event)"/></div>'
             + '</div>';
     }).join('');
@@ -1669,7 +1669,7 @@ function openBatchPriceModal(focusKey) {
     var fxRow = secs.length
         ? '<div class="eq-px-fx" id="eq-px-fx"><label for="eq-px-rate">Exchange rate: US$1 = A$</label>'
             + '<input type="number" class="eq-px-rate mono" id="eq-px-rate" min="0" step="any" inputmode="decimal" enterkeyhint="next"'
-            + ' value="' + (fx ? fx.usdAud : '') + '" placeholder="e.g. 1.52" oninput="eqPxRate()" onkeydown="eqPxKey(event)"/>'
+            + ' value="' + esc(fx ? fx.usdAud : '') + '" placeholder="e.g. 1.52" oninput="eqPxRate()" onkeydown="eqPxKey(event)"/>'
             + '<div class="eq-px-sub">' + (fx ? 'Saved ' + eqPriceAge(fx.updated).label + '. ' : '')
             + 'US$ prices are converted to A$ with this rate. Codes listed on NYSE or NASDAQ start in US$.</div>'
             + '<div class="eq-px-warn" id="eq-px-rate-warn"></div></div>'
@@ -1958,11 +1958,11 @@ function renderEqMonthlyGrid() {
       var ml = new Date(m + '-02').toLocaleString('en-AU', { month: 'short', year: 'numeric' });
       rows += '<div class="sp-mo-row">'
         + '<div class="sp-mo-month">' + ml + '</div>'
-        + '<input type="number" step="1000" value="' + closing + '" inputmode="decimal"'
-        + ' onchange="eqMonthUpdate(\'' + m + '\',this.value)"'
+        + '<input type="number" step="1000" value="' + esc(closing) + '" inputmode="decimal"'
+        + ' onchange="eqMonthUpdate(\'' + jsq(m) + '\',this.value)"'
         + ' class="sp-mo-input"/>'
         + (diffStr ? '<div class="sp-mo-diff ' + diffTone + '">' + diffStr + '</div>' : '<div class="sp-mo-diff-empty"></div>')
-        + '<button onclick="eqMonthDel(\'' + m + '\')" class="sp-mo-del">'+ICON('trash')+'</button>'
+        + '<button onclick="eqMonthDel(\'' + jsq(m) + '\')" class="sp-mo-del">'+ICON('trash')+'</button>'
         + '</div>';
     });
   }

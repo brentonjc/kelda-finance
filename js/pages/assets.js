@@ -74,10 +74,10 @@ function renderAssets() {
     bankRows.map(function(r) {
       var carried = r.carriedFrom ? '<span class="dr-carried">as of ' + esc(ctMonthLabel(r.carriedFrom)) + '</span>' : '';
       if (r.noRate) {
-        return '<div class="dr"><span class="dr-k">' + iconTag(r.icon) + ' ' + r.label
+        return '<div class="dr"><span class="dr-k">' + iconTag(r.icon) + ' ' + esc(r.label)
           + '<span class="dr-carried">Not counted: add a ' + esc(r.noRate) + ' exchange rate in Settings</span></span><span class="dr-v">—</span></div>';
       }
-      return '<div class="dr"><span class="dr-k">' + iconTag(r.icon) + ' ' + r.label + carried + '</span><span class="dr-v">' + fmt(r.value) + '</span></div>';
+      return '<div class="dr"><span class="dr-k">' + iconTag(r.icon) + ' ' + esc(r.label) + carried + '</span><span class="dr-v">' + fmt(r.value) + '</span></div>';
     }).join('')
     + (Math.abs(nw.cash.moved) >= 0.005
       ? '<div class="dr"><span class="dr-k">' + ICON('arrows-exchange') + ' Income and spending since<span class="dr-carried">after those balances</span></span><span class="dr-v">' + fmt(nw.cash.moved) + '</span></div>' : '')
@@ -92,8 +92,8 @@ function renderAssets() {
   var supTotal = supB + supS;
 
   document.getElementById('assets-super').innerHTML =
-    '<div class="dr"><span class="dr-k">' + ICON('briefcase') + ' ' + getUserName('brenton') + '</span><span class="dr-v">' + fmt(supB) + '</span></div>'
-    + (p2 ? '<div class="dr"><span class="dr-k">' + ICON('briefcase') + ' ' + getUserName('shelley') + '</span><span class="dr-v">' + fmt(supS) + '</span></div>' : '')
+    '<div class="dr"><span class="dr-k">' + ICON('briefcase') + ' ' + esc(getUserName('brenton')) + '</span><span class="dr-v">' + fmt(supB) + '</span></div>'
+    + (p2 ? '<div class="dr"><span class="dr-k">' + ICON('briefcase') + ' ' + esc(getUserName('shelley')) + '</span><span class="dr-v">' + fmt(supS) + '</span></div>' : '')
     + '<div class="dr dr--total">'
     + '<span class="dr-k">Total Super</span>'
     + '<span class="dr-v tone-pink">' + fmt(supTotal) + '</span></div>';
@@ -136,7 +136,7 @@ function renderAssets() {
         + (gain >= 0 ? '+' : '') + fmt(gain) + ' (' + (gain >= 0 ? '+' : '') + gainPct + '%)</span></div>';
     }
     return '<div class="as-prop">'
-      + (mortProps.length > 1 ? '<div class="dr-k as-prop-name">' + ICON('home-2') + ' ' + (p.name || 'Property') + '</div>' : '')
+      + (mortProps.length > 1 ? '<div class="dr-k as-prop-name">' + ICON('home-2') + ' ' + esc(p.name || 'Property') + '</div>' : '')
       + '<div class="dr"><span class="dr-k">Home Value</span><span class="dr-v">' + fmt(pHv) + '</span></div>'
       + '<div class="dr"><span class="dr-k">Mortgage</span><span class="dr-v tone-danger">-' + fmt(pMb) + '</span></div>'
       + (pOff ? '<div class="dr"><span class="dr-k">Offset</span><span class="dr-v tone-green">' + fmt(pOff) + '</span></div>' : '')

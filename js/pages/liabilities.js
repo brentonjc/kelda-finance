@@ -230,7 +230,7 @@ function liabAvalancheHint() {
     if (!highest || Number(l.rate) > Number(highest.rate)) highest = l;
   });
   if (!highest || !Number(highest.rate)) return '';
-  return ICON('bulb') + ' Paying off ' + esc(highest.lender) + ' (' + highest.rate + '% p.a.) first saves the most interest (avalanche strategy)';
+  return ICON('bulb') + ' Paying off ' + esc(highest.lender) + ' (' + esc(highest.rate) + '% p.a.) first saves the most interest (avalanche strategy)';
 }
 
 function liabSorted() {
@@ -307,7 +307,7 @@ function liabRenderSummary() {
     highestRateHtml = '<div class="liab-hi">'
       + '<span class="liab-hi-ico">' + ICON('alert-triangle') + '</span>'
       + '<span class="liab-sum-lbl">Highest rate:</span>'
-      + '<strong class="liab-mono ' + rTone + '">' + highest.rate + '% p.a.</strong>'
+      + '<strong class="liab-mono ' + rTone + '">' + esc(highest.rate) + '% p.a.</strong>'
       + '<span class="liab-hi-lender">' + esc(highest.lender) + '</span>'
       + '</div>';
   }
@@ -369,9 +369,9 @@ function liabRenderMortgages() {
       + '<div class="liab-lender liab-lender--12">' + esc(m.lender) + '</div>'
       + '<div class="liab-stats">'
       + '<div><div class="liab-stat-lbl">Balance</div><div class="liab-stat-val tone-danger">' + fmt(m.balance) + '</div></div>'
-      + '<div><div class="liab-stat-lbl">Interest Rate</div><div class="liab-stat-val ' + rTone + '">' + m.rate + '% p.a.</div></div>'
+      + '<div><div class="liab-stat-lbl">Interest Rate</div><div class="liab-stat-val ' + rTone + '">' + esc(m.rate) + '% p.a.</div></div>'
       + '<div><div class="liab-stat-lbl">Monthly Payment</div><div class="liab-stat-pay">' + fmt(m.payment) + '</div></div>'
-      + '<div><div class="liab-stat-lbl">Payoff</div><div class="liab-stat-txt">' + (m.payoffDate || 'Interest Only') + '</div></div>'
+      + '<div><div class="liab-stat-lbl">Payoff</div><div class="liab-stat-txt">' + esc(m.payoffDate || 'Interest Only') + '</div></div>'
       + '</div>'
       + progHtml
       + '</div>';
@@ -458,7 +458,7 @@ function liabRenderList() {
     var scheduleHtml = '';
     if (!isHecs && Number(l.termMonths) > 0) {
       var sched = liabAmortise(Number(l.balance), Number(l.rate), Number(l.payment), Number(l.termMonths));
-      var schedId = 'liab-sched-' + l.id;
+      var schedId = 'liab-sched-' + esc(l.id);
       var schedSummary = '';
       if (sched.negAmort) {
         schedSummary = '<div class="liab-sched-warn liab-sched-warn--neg tone-danger">' + sched.warning + '</div>';
@@ -499,7 +499,7 @@ function liabRenderList() {
       scheduleHtml = '<div class="liab-sched">'
         + schedSummary
         + (tableHtml
-          ? '<button onclick="liabToggleSched(\'' + l.id + '\')" id="btn-sched-' + l.id + '" class="liab-sched-btn">View Schedule ▾</button>'
+          ? '<button onclick="liabToggleSched(\'' + jsq(l.id) + '\')" id="btn-sched-' + esc(l.id) + '" class="liab-sched-btn">View Schedule ▾</button>'
           : '')
         + tableHtml
         + '</div>';
@@ -534,15 +534,15 @@ function liabRenderList() {
       + '</div>'
       + '<div class="liab-acts">'
       + '<button onclick="liabOpenModal(' + realIdx + ')" class="liab-act tone-pink">' + ICON('pencil') + '</button>'
-      + '<button onclick="liabConfirmDelete(\'' + l.id + '\')" class="liab-act tone-danger">' + ICON('trash') + '</button>'
+      + '<button onclick="liabConfirmDelete(\'' + jsq(l.id) + '\')" class="liab-act tone-danger">' + ICON('trash') + '</button>'
       + '</div>'
       + '</div>'
       + '<div class="liab-lender">' + esc(l.lender) + '</div>'
       + '<div class="liab-stats">'
       + '<div><div class="liab-stat-lbl">Balance</div><div class="liab-stat-val tone-danger">' + fmt(Number(l.balance)) + '</div></div>'
-      + '<div><div class="liab-stat-lbl">' + (isHecs ? 'CPI Indexation' : 'Interest Rate') + '</div><div class="liab-stat-val ' + rTone + '">' + l.rate + (isHecs ? '% CPI est.' : '% p.a.') + '</div></div>'
+      + '<div><div class="liab-stat-lbl">' + (isHecs ? 'CPI Indexation' : 'Interest Rate') + '</div><div class="liab-stat-val ' + rTone + '">' + esc(l.rate) + (isHecs ? '% CPI est.' : '% p.a.') + '</div></div>'
       + '<div><div class="liab-stat-lbl">' + (isHecs ? 'Annual Repayment' : 'Monthly Payment') + '</div><div class="liab-stat-pay">' + fmt(Number(l.payment)) + (isHecs ? '/yr' : '/mo') + '</div></div>'
-      + (!isHecs ? '<div><div class="liab-stat-lbl">Due Date</div><div class="liab-stat-txt">' + (l.dueDay ? l.dueDay + dueSuffix + ' of month' : '—') + '</div></div>' : '<div></div>')
+      + (!isHecs ? '<div><div class="liab-stat-lbl">Due Date</div><div class="liab-stat-txt">' + (l.dueDay ? esc(l.dueDay) + dueSuffix + ' of month' : '—') + '</div></div>' : '<div></div>')
       + '</div>'
       + progHtml
       + utilHtml
@@ -881,11 +881,11 @@ function renderLiabMonthlyGrid() {
         var asOf = typeof bsLiabDate === 'function' ? bsLiabDate(item.id, m) : null;
         rows += '<div class="sp-mo-row">'
           + '<div class="sp-mo-month">' + ml + (asOf ? '<span class="mo-entry-date">' + txFmtDate(asOf) + '</span>' : '') + '</div>'
-          + '<input type="number" step="1000" value="' + bal + '" inputmode="decimal"'
-          + ' onchange="liabMonthUpdate(\'' + item.id + '\',\'' + m + '\',this.value)"'
+          + '<input type="number" step="1000" value="' + esc(bal) + '" inputmode="decimal"'
+          + ' onchange="liabMonthUpdate(\'' + jsq(item.id) + '\',\'' + jsq(m) + '\',this.value)"'
           + ' class="sp-mo-input"/>'
           + (diffStr ? '<div class="sp-mo-diff ' + diffTone + '">' + diffStr + '</div>' : '<div class="sp-mo-diff-empty"></div>')
-          + '<button onclick="liabMonthDel(\'' + item.id + '\',\'' + m + '\')" class="sp-mo-del">' + ICON('trash') + '</button>'
+          + '<button onclick="liabMonthDel(\'' + jsq(item.id) + '\',\'' + jsq(m) + '\')" class="sp-mo-del">' + ICON('trash') + '</button>'
           + '</div>';
       });
     }
@@ -903,10 +903,10 @@ function renderLiabMonthlyGrid() {
       + (typeof bsHistoryHtml === 'function' ? bsHistoryHtml('liab:' + item.id, true) : '')
       + '<div class="sp-mo-add">'
       + '<div class="sp-field"><label class="sp-mo-lbl">Month</label>'
-      + '<select id="liab-mo-inp-' + item.id + '" class="sp-mo-sel">' + _liabMonthlyMonthOpts(curMo) + '</select></div>'
+      + '<select id="liab-mo-inp-' + esc(item.id) + '" class="sp-mo-sel">' + _liabMonthlyMonthOpts(curMo) + '</select></div>'
       + '<div class="sp-field sp-field--sm"><label class="sp-mo-lbl">Closing Balance (AUD)</label>'
-      + '<input type="number" id="liab-mo-bal-' + item.id + '" placeholder="0" step="1000" inputmode="decimal" class="sp-input-16"/></div>'
-      + '<button class="btn btn-primary btn-sm sp-mo-save" onclick="liabMonthSave(\'' + item.id + '\')">Save</button>'
+      + '<input type="number" id="liab-mo-bal-' + esc(item.id) + '" placeholder="0" step="1000" inputmode="decimal" class="sp-input-16"/></div>'
+      + '<button class="btn btn-primary btn-sm sp-mo-save" onclick="liabMonthSave(\'' + jsq(item.id) + '\')">Save</button>'
       + '</div>'
       + '</div>';
   });

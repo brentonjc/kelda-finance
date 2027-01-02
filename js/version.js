@@ -27,11 +27,29 @@
 //  Writing guide: docs/specs/whats-new.md §6.
 // ═══════════════════════════════════════════════════════════════
 
-var APP_VERSION = '2.15.0';
+var APP_VERSION = '2.15.1';
 
 // Newest first. `date` is ISO YYYY-MM-DD. `notes` is a short list
 // of human-readable highlights shown in the Settings history.
 var APP_CHANGELOG = [
+  {
+    version: '2.15.1',
+    date: '2027-01-02',
+    title: 'Safer imports and clearer PIN wording',
+    headline: 'Imported files and backups can no longer change how Kelda behaves',
+    highlight: false,
+    benefits: [
+      'Names and descriptions from bank files and backups always show as plain text',
+      'Insurance document links only open web addresses',
+      'Setup and Settings now say plainly that the PIN locks the screen and doesn’t encrypt your data',
+    ],
+    notes: [
+      'Text from imports, backups and forms is escaped everywhere Kelda shows it, including buttons and the insurance report',
+      'The site now sends a content security policy, so Kelda can only load and send data to its own address',
+      'A policy document link that isn’t a web address shows as text instead of a link',
+      'The PIN wording in setup, sign-in and Settings says what it protects: the screen, not the data itself',
+    ],
+  },
   {
     version: '2.15.0',
     date: '2027-01-02',
