@@ -45,9 +45,75 @@ const K={
   csvMaps:        'cff_csv_maps'
 };
 function load(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}}
-function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){console.warn('Storage unavailable:',e);}}
+// Saves report failures instead of swallowing them. Browser storage holds about 5 MB,
+// and when it's full a write fails: before, Kelda only logged it, so changes vanished
+// on the next load with no warning. A save is also refused while another tab has
+// changed Kelda's data, so this tab can't overwrite it with older figures.
+function save(k,v){return saveChecked(k,v);}
 // save() that reports whether the write landed, for multi-store writes that must roll back on failure.
-function saveChecked(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){console.warn('Storage unavailable:',e);return false;}}
+function saveChecked(k,v){if(typeof kfStaleTab!=='undefined'&&kfStaleTab){kfShowDataBanner('stale');return false;}try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){console.warn('Storage unavailable:',e);if(typeof kfShowDataBanner==='function')kfShowDataBanner('full');return false;}}
+
+// ── Data safety: one banner for a failed save or a change from another tab ──
+var kfStaleTab=false, kfBannerShown=null;
+var KF_BANNER_TEXT={
+  full:'Kelda couldn’t save your last change. This browser’s storage for Kelda may be full. Back up now, then remove old data you don’t need.',
+  stale:'Kelda was changed in another tab or window. Reload to see the latest data. Until then, changes here aren’t saved, so nothing is overwritten.'
+};
+function kfShowDataBanner(kind){
+  if(kfBannerShown===kind||typeof document==='undefined'||!document.createElement||!document.body)return;
+  kfBannerShown=kind;
+  var old=document.getElementById('kf-data-banner');if(old&&old.remove)old.remove();
+  var el=document.createElement('div');
+  el.id='kf-data-banner';el.className='kf-data-banner';el.setAttribute('role','alert');
+  var msg=document.createElement('span');msg.textContent=KF_BANNER_TEXT[kind]||'';el.appendChild(msg);
+  var btn=document.createElement('button');btn.className='kf-data-banner-btn';
+  if(kind==='stale'){btn.textContent='Reload';btn.onclick=function(){location.reload();};}
+  else{btn.textContent='Back up now';btn.onclick=function(){if(typeof exportFullBackup==='function')exportFullBackup();};}
+  el.appendChild(btn);
+  document.body.appendChild(el);
+}
+// Another tab wrote one of Kelda's keys (the storage event only fires in other tabs)
+// Keys of the Investment Property tool, which runs in a frame on the same page, are left
+// out: its saves fire this event in this tab too, and this tab never writes them.
+function kfOnStorageEvent(e){
+  if(!e||(e.key!==null&&(!isAppKey(e.key)||/^kf_ip_/.test(e.key))))return;
+  try{if(e.storageArea&&e.storageArea!==localStorage)return;}catch(x){}
+  kfStaleTab=true;kfShowDataBanner('stale');
+}
+if(typeof window!=='undefined'&&window.addEventListener){window.addEventListener('storage',kfOnStorageEvent);}
+
+// Ask the browser to keep Kelda's data. Without this, Safari can clear a site's storage
+// after 7 days without a visit unless the site is added to the Home Screen.
+var kfPersisted=null;
+function kfRequestPersist(){
+  try{
+    var st=typeof navigator!=='undefined'&&navigator.storage;
+    if(!st||!st.persist)return Promise.resolve(null);
+    return (st.persisted?st.persisted():Promise.resolve(false)).then(function(already){
+      return already?true:st.persist();
+    }).then(function(ok){kfPersisted=!!ok;return kfPersisted;}).catch(function(){return null;});
+  }catch(e){return Promise.resolve(null);}
+}
+
+// How much of browser storage Kelda uses. Browsers keep about 5 MB for this kind of
+// storage; strings are stored as UTF-16, so each character takes 2 bytes.
+var KF_STORAGE_LIMIT=5*1024*1024;
+function kfStorageUsed(store){
+  var bytes=0;
+  try{store=store||localStorage;appKeys(store).forEach(function(k){var v=store.getItem(k)||'';bytes+=(k.length+v.length)*2;});}catch(e){}
+  return bytes;
+}
+function kfStorageShare(store){return kfStorageUsed(store)/KF_STORAGE_LIMIT;}
+function kfFmtMB(bytes){return (bytes/1048576).toFixed(1)+' MB';}
+// At sign-in: ask to keep the data, and warn once storage is 80% full.
+function kfCheckStorage(){
+  kfRequestPersist();
+  var used=kfStorageUsed();
+  if(used/KF_STORAGE_LIMIT>=0.8){
+    KF_BANNER_TEXT.nearly='Kelda is using '+kfFmtMB(used)+' of about 5 MB that this browser allows. Back up now, so you have a copy if it fills up.';
+    kfShowDataBanner('nearly');
+  }
+}
 function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 // Every key this app owns: the cff_/kf_/ledger_/kelda_ prefixes (incl. the Investment
 // Property module's kf_ip_*) plus AutoCat's unprefixed learnedMappings. Full Backup and

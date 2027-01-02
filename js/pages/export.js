@@ -554,7 +554,10 @@ function csvRefreshPreview(){
 
 // ── CONFIRM IMPORT ───────────────────────────────────────────
 function csvConfirmImport(){
-  csvFinishImport(csvCommitRows());
+  var count;
+  try { count = csvCommitRows(); }
+  catch(e) { toast('⚠️ Import not saved. This browser’s storage for Kelda may be full, so nothing was added. Back up, then try again', 6000); return; }
+  csvFinishImport(count);
 }
 
 // Adds the previewed rows to TX and saves. opts.account (an ACCOUNTS id) overrides the
@@ -562,6 +565,7 @@ function csvConfirmImport(){
 function csvCommitRows(opts){
   const skip=document.getElementById('csv-skip-dupes')?.checked;
   let count=0;
+  const before=TX.length;
   _csvParsed.forEach(r=>{
     if(r._err||r.amount===0)return;
     if(r._dup&&skip)return;
@@ -574,8 +578,10 @@ function csvCommitRows(opts){
     TX.unshift(t);
     count++;
   });
-  // Balance sync rolls the whole import back if this write doesn't land
-  if(!saveChecked(K.tx,TX)&&opts)throw new Error('Could not save transactions');
+  // If the write doesn't land, take the rows back out so the screen matches what's saved.
+  // Before, a plain import said "Imported" even when nothing was saved. Balance sync
+  // also rolls back its own writes when this throws.
+  if(!saveChecked(K.tx,TX)){TX.splice(0,TX.length-before);throw new Error('Could not save transactions');}
   // Record the CSV-import timestamp (after auto-categorisation, which runs at
   // parse time) for the data-health insight cards.
   try { save(K.lastCsvImport, today()); } catch(e) {}
@@ -588,6 +594,7 @@ function csvFinishImport(count){
   closeCsvModal();
   if (typeof go === 'function') go('transactions'); // show the imported rows
   toast(`✅ Imported ${count} transaction${count!==1?'s':''}!`);
+  if (count > 0 && typeof kfBackupNudge === 'function') setTimeout(kfBackupNudge, 2600);
   // Auto re-categorise every transaction against the current rules/engine so the
   // newly imported rows pick up any learned rules that parse-time didn't apply.
   if (count > 0 && typeof AutoCat !== 'undefined' && AutoCat.reprocess) {
@@ -703,6 +710,20 @@ function buildFullBackup() {
     if (v !== null) payload.storage[k] = v;
   });
   return payload;
+}
+
+// After an import, suggest a backup when the last one is more than a week old, or never.
+// The offer waits for the import toast, and shows once per session.
+var _kfNudged = false;
+function kfBackupNudge() {
+  if (_kfNudged || typeof showUndoToast !== 'function') return;
+  var last = load(K.lastFullBackup);
+  var days = last ? Math.floor((new Date(today() + 'T00:00:00') - new Date(last + 'T00:00:00')) / 86400000) : null;
+  if (days !== null && days < 7) return;
+  _kfNudged = true;
+  showUndoToast(days === null ? 'You haven’t backed up Kelda yet' : 'Last backup was ' + days + ' days ago', 10000, exportFullBackup);
+  var b = document.querySelector && document.querySelector('#undo-toast .undo-toast-btn');
+  if (b) b.textContent = 'Back up';
 }
 
 function exportFullBackup() {

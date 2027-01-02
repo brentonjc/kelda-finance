@@ -2296,3 +2296,12 @@ tr.row-pending{background:transparent;}
 
 /* Second-person UI, shown only when a second person is turned on (app.js syncSecondUser) */
 html[data-second-user="off"] .p2-only{display:none;}
+
+/* Data safety banner: a failed save, or data changed in another tab (js/storage.js) */
+.kf-data-banner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);width:min(640px,calc(100vw - 24px));background:var(--card2);border:1px solid var(--warn);border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:14px;font-size:.86rem;line-height:1.4;font-family:var(--font-body);color:var(--text);box-shadow:0 8px 32px rgba(0,0,0,.35);z-index:10000;}
+.kf-data-banner span{flex:1;min-width:0;}
+.kf-data-banner-btn{flex:none;background:var(--primary);color:var(--primary-text);border:none;border-radius:999px;padding:6px 16px;min-height:44px;font-size:.82rem;font-weight:600;cursor:pointer;font-family:var(--font-body);}
+.sett-data-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--border);font-size:.88rem;}
+.sett-data-row:first-of-type{border-top:0;}
+.sett-data-row span:last-child{text-align:right;color:var(--muted);}
+.sett-data-warn{color:var(--warn-ink)!important;}
